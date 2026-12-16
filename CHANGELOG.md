@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-16
+
 ### 新增
 
 - feat(repo): 建立仓库骨架 —— `packages/` 插件区、`skills/` 技能区、`templates/` 脚手架、`docs/` 规则、`scripts/` 工具链。
@@ -34,5 +36,9 @@
 - chore(validate): Skill `description` 长度按语种判定（中文 ≥ 24 / 英文 ≥ 40）。
 - chore(validate): `files` 覆盖检查排除 `CHANGELOG.md`、`test/`（不随包分发）。
 - chore(templates): 插件模板带 `test/` 与 `CHANGELOG.md`；Host 模板的工具描述改为可直接通过的占位文案。
+
+### 修复
+
+- fix(scripts): `docs/INDEX.md` 里的单元链接改为相对 `docs/` 的路径（原先指向不存在的 `docs/packages/...`）。
 
 > 仓库级版本号只用于标记结构演进，不对应任何可安装产物；单元版本各自独立。
