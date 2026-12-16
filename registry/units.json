@@ -21,7 +21,7 @@
     {
       "slug": "dsh-forge-scaffold",
       "kind": "skill",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "status": "stable",
       "since": "2026-12-16",
       "summary": "在本仓库新建或修改插件/Skill 时加载的开发流程 skill。"

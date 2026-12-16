@@ -88,7 +88,7 @@ dsh-forge/
 | --- | --- | --- | --- | --- | --- |
 | 插件 | `echo-tool` | 0.1.0 | 稳定 | [`packages/echo-tool`](packages/echo-tool) | 零依赖 Host 工具示例：注册 forge_echo 回显文本并给出长度与 sha256。 |
 | 插件 | `hello-dock` | 0.1.0 | 稳定 | [`packages/hello-dock`](packages/hello-dock) | Web UI 示例：在 composer dock 插槽画一枚 dsh-forge 徽章。 |
-| Skill | `dsh-forge-scaffold` | 0.1.0 | 稳定 | [`skills/dsh-forge-scaffold/SKILL.md`](skills/dsh-forge-scaffold/SKILL.md) | 在本仓库新建或修改插件/Skill 时加载的开发流程 skill。 |
+| Skill | `dsh-forge-scaffold` | 0.2.0 | 稳定 | [`skills/dsh-forge-scaffold/SKILL.md`](skills/dsh-forge-scaffold/SKILL.md) | 在本仓库新建或修改插件/Skill 时加载的开发流程 skill。 |
 
 <!-- units:end -->
 
