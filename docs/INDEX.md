@@ -1,0 +1,17 @@
+# 单元索引
+
+> 由 `scripts/sync-index.mjs` 从 [registry/units.json](../registry/units.json) 生成，请勿手改。
+> 增删单元后运行 `node scripts/sync-index.mjs`，再用 `node scripts/validate.mjs --strict` 确认索引与登记表一致。
+
+| 类型 | 单元 | 版本 | 状态 | 入口 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| 插件 | `echo-tool` | 0.1.0 | 稳定 | [`packages/echo-tool`](packages/echo-tool) | 零依赖 Host 工具示例：注册 forge_echo 回显文本并给出长度与 sha256。 |
+| 插件 | `hello-dock` | 0.1.0 | 稳定 | [`packages/hello-dock`](packages/hello-dock) | Web UI 示例：在 composer dock 插槽画一枚 dsh-forge 徽章。 |
+| Skill | `dsh-forge-scaffold` | 0.1.0 | 稳定 | [`skills/dsh-forge-scaffold/SKILL.md`](skills/dsh-forge-scaffold/SKILL.md) | 在本仓库新建或修改插件/Skill 时加载的开发流程 skill。 |
+
+## 读法
+
+- **类型**：`插件` 是可安装的 bundle（`packages/<slug>`）；`Skill` 是 `SKILL.md`（`skills/<slug>`）。
+- **版本**：每个单元独立 semver。插件的真值在它的 `package.json`，Skill 的真值在 `registry/units.json`；两处必须与 changelog 的最新版本段一致。
+- **状态**：`实验` 可以先变；`稳定` 的改动要遵守 [版本与发布](06-versioning-and-release.md) 的兼容性规则；`弃用` 仍可用但不再加功能；`归档` 只读保留。
+- **入口**：插件目录下 `package.json` 的 `exports["."]` 是 Host 入口，`docs/DETAIL.md` 是插件详情页正文。

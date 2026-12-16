@@ -37,16 +37,30 @@
 - 图标原创或来自可再分发的素材，保留必要的署名信息；格式 SVG/PNG/JPEG/WebP，≤ 256 KiB，路径留在包内。
 - `docs/DETAIL.md` 固定三段：**功能**、**用法**、**限制**。只写已经验证过的行为。
 
-## 版本与记账
+## 单元登记与版本
 
-- 新包从 `0.1.0` 起；行为变更升 minor，破坏性变更升 minor 并写清楚（0.x 阶段不假装稳定）。
-- 每次功能变更在 `CHANGELOG.md` 的 `Unreleased` 下记一条，格式 `- 类型(范围): 一句话`。
-- 新包要同时更新 README 的资产清单表；漏了表等于别人不知道它的存在。
+- 每个单元（插件包 / Skill）在 `registry/units.json` 登记一行：`slug` / `kind` / `version` / `status` / `since` / `summary`。**这是唯一索引**，新增由脚手架自动写入。
+- 版本真值：插件看 `package.json` 的 `version`，Skill 看 `registry/units.json`；两处都必须与自己的 `CHANGELOG.md` 首个版本段相等，`validate --strict` 强制。
+- 版本只由 `node scripts/release.mjs <slug> --bump patch|minor|major` 写。手改 = 漂移。
+- tag 格式 `<slug>@v<version>`，annotated，打在 `main` 的发布提交上；不移动、不复用、不强推。
+- 语义化与破坏性清单见 [版本与发布](06-versioning-and-release.md)。
+
+## 生成物
+
+- `README.md` 的 `units:begin` / `units:end` 区块与 `docs/INDEX.md` 由 `node scripts/sync-index.mjs` 从 registry 渲染，**不要手改**；`validate` 会检查是否过期。
+- 改 registry 或新增单元后立刻重生成，再提交。
+
+## 测试
+
+- 每个插件必须有 `test/*.test.mjs`，只用 `node:test`，不引第三方断言库。
+- 新增或改变行为时，先补一条断言再改实现；断言对象是"用户/模型可观察的结果"，不是内部函数名。
+- 跑法：`node scripts/test.mjs [slug]`。
 
 ## 校验与 CI
 
-- 提交前本地过两道：`node scripts/validate.mjs --strict` 和 `node scripts/smoke.mjs`。
+- 提交前本地过三道：`node scripts/validate.mjs --strict`、`node scripts/smoke.mjs`、`node scripts/test.mjs`。
 - CI 工作流是 `templates/ci/validate.yml`。本仓库暂不跟踪 `.github/workflows/`：推送凭据没有 `workflow` 权限时，任何包含该路径的推送都会被 GitHub 拒绝。换成有权限的凭据后复制进去即可，工作流内容不需要改。
+- CI 与本地跑同一套命令；规则不允许"CI 通过但本地没跑过"。
 
 ## 提交
 
@@ -66,6 +80,8 @@ chore(ci): pin node 22 in validate workflow
 ## 禁止项
 
 - 手写 profile 的 `package.json`、`cordis.patch.yml`，或在 `$DSH_HOME` 下直接建包。
+- 手改版本号、`registry/units.json` 之外的"影子清单"、README 生成区块或 `docs/INDEX.md`。
 - 提交 `node_modules`、个人绝对路径、密钥、会话导出。
 - 在包里写绝对路径或指到包外的符号链接（图标与详情资源会被拒）。
-- 把未验证的行为写进 `meta.description` 或 `docs/DETAIL.md`。
+- 把未验证的行为写进 `meta.description`、`docs/DETAIL.md` 或 `CHANGELOG`。
+- 在同一个 PR 里顺手重构无关单元。

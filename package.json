@@ -1,6 +1,6 @@
 {
   "name": "dsh-forge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness 插件与 Skill 开发仓库：脚手架、模板、校验与示例。",
@@ -11,6 +11,9 @@
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "smoke": "node scripts/smoke.mjs",
+    "test": "node scripts/test.mjs",
+    "sync:index": "node scripts/sync-index.mjs",
+    "release": "node scripts/release.mjs",
     "new:plugin": "node scripts/new-plugin.mjs",
     "new:skill": "node scripts/new-skill.mjs",
     "install:skill": "node scripts/install-skill.mjs"

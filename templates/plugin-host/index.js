@@ -15,11 +15,11 @@ export function apply(ctx) {
   // ctx.tools.register 返回注销函数；插件卸载时会自动注销，无需手动清理。
   ctx.tools.register({
     name: '{{tool}}',
-    description: 'TODO: 说明这个工具做什么、什么时候该用、返回什么。',
+    description: 'Returns the input unchanged. Replace this description with what the tool does and when a model should call it.',
     parameters: {
       input: {
         type: 'string', required: true,
-        description: 'TODO: 说清这个参数接受什么，给出取值范围或格式。',
+        description: 'Text returned unchanged. Replace this with the real accepted values and format.',
       },
     },
     output: {

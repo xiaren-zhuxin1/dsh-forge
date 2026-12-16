@@ -10,8 +10,9 @@
 
 ```bash
 node -v
-node scripts/validate.mjs      # 仓库自带校验，先确认基线是绿的
-node scripts/smoke.mjs         # 契约冒烟：用假 ctx 真跑一遍 apply / factory
+node scripts/validate.mjs --strict   # 结构 + registry + 索引一致性
+node scripts/smoke.mjs               # 契约冒烟：假 ctx 真跑 apply / factory
+node scripts/test.mjs                # 单元测试
 ```
 
 ## 路线 A：先看现成的 UI 插件
@@ -47,13 +48,14 @@ node scripts/validate.mjs time-badge
 
 生成后按这个顺序填：
 
-1. `index.js` / `client.js` 里的 TODO。
-2. `locale/en.json`、`locale/zh.json` 的 `meta.title` 和 `meta.description`。
-3. `docs/DETAIL.md` 的功能 / 用法 / 限制。
-4. `icon.svg`（原创图形，≤ 256 KiB）。
-5. `package.json` 的 `description` 与 `files`。
+1. `index.js` / `client.js` 里的占位实现。
+2. `test/` 里的骨架断言 → 换成真实行为断言。
+3. `locale/en.json`、`locale/zh.json` 的 `meta.title` 和 `meta.description`。
+4. `docs/DETAIL.md` 的功能 / 用法 / 限制。
+5. `icon.svg`（原创图形，≤ 256 KiB）。
+6. `package.json` 的 `description` 与 `files`。
 
-字段含义见 [插件解剖](01-plugin-anatomy.md)。
+脚手架已经替你做了：建目录、写骨架（含 `test/` 与 `CHANGELOG.md`）、**登记 `registry/units.json`**、重生成索引。字段含义见 [插件解剖](01-plugin-anatomy.md)，版本与发版见 [版本与发布](06-versioning-and-release.md)。
 
 ## 路线 D：写自己的 Skill
 
@@ -70,15 +72,23 @@ node scripts/validate.mjs pdf-split
 ## 目录速查
 
 ```
-packages/<slug>/     插件包：manifest + patch + 运行时入口（+ client.js）
-skills/<slug>/       Skill：SKILL.md + references/ scripts/ assets/
+packages/<slug>/     插件单元：manifest + patch + 入口（+ client.js + test/ + CHANGELOG）
+skills/<slug>/       Skill 单元：SKILL.md + CHANGELOG + references/ scripts/ assets/
+registry/units.json  单元登记表：清单 / 版本 / 状态 —— 唯一索引
 templates/           脚手架模板，scripts/new-* 从这复制
-scripts/             validate / new-plugin / new-skill / install-skill
-docs/                写插件和 Skill 的规则与清单
+scripts/             validate / smoke / test / sync-index / release / new-* / install-skill
+docs/                00 上手 · 01 插件 · 02 Skill · 03 约定 · 04 验证 · 05 生长 · 06 版本 · 07 协作
+AGENTS.md            AI/脚本的硬契约：事实源、完成定义、禁止项
 ```
 
 ## 三条最容易踩的线
 
-- **不要**手写 profile 的 `package.json` / `cordis.patch.yml`，装插件走 **Plugins** 面板；手写会让你下次安装被 profile 状态覆盖。
+- **不要**手写 profile 的 `package.json` / `cordis.patch.yml`，装插件走 **Plugins** 面板。
 - patch 里的 `config` 是**整体替换**，不是深合并；改一个字段要把其余字段一起重述。
 - `client.js` 不过构建，不能写 `import`；React 从 `factory(require)` 取。
+
+## 写完以后
+
+- 想加进现有单元还是新开一个？看 [布局与生长](05-layout-and-scaling.md) 的判据。
+- 发版：`node scripts/release.mjs <slug> --bump minor`，然后 `git push && git push --tags`。
+- 交接给 AI 或别人：把 [AGENTS.md](../AGENTS.md) 交给它，规则与完成定义都在里面。

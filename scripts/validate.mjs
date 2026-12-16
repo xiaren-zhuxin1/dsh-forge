@@ -17,10 +17,21 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  KINDS,
+  STATUSES,
+  changelogPath,
+  firstChangelogVersion,
+  isSemver,
+  readRegistry,
+  syncIndex,
+  unitDir,
+} from './lib/registry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const ICON_LIMIT = 256 * 1024
-const RUNTIME_FILES = new Set(['package.json', 'cordis.patch.yml'])
+/** 不进 `files` 的仓库内文件：npm 自带 README/package.json，CHANGELOG 与测试不随包分发。 */
+const NON_SHIPPED = new Set(['package.json', 'cordis.patch.yml', 'CHANGELOG.md', 'README.md'])
 
 /** @type {{level: 'error' | 'warn', scope: string, message: string}[]} */
 const findings = []
@@ -317,7 +328,7 @@ async function checkPackage(slug) {
       return existsSync(full) && statSync(full).isDirectory()
     })
     for (const file of all) {
-      if (RUNTIME_FILES.has(file) || file === (manifest.icon ?? null)) continue
+      if (NON_SHIPPED.has(file) || file.startsWith('test/') || file === (manifest.icon ?? null)) continue
       const covered = patterns.some(pattern => pattern.test(file))
         || dirPrefixes.some(prefix => file.startsWith(`${prefix}/`))
       if (!covered) warn(scope, `${file} 未包含在 files 里`)
@@ -326,6 +337,17 @@ async function checkPackage(slug) {
   for (const entry of files) {
     if (entry.includes('*')) continue
     if (!existsSync(join(dir, entry))) fail(scope, `files 声明了不存在的路径：${entry}`)
+  }
+
+  // 回归门：插件必须有单元测试，命名必须是 *.test.mjs（否则 node --test 会漏跑）
+  const testDir = join(dir, 'test')
+  if (!existsSync(testDir)) warn(scope, '没有 test/ 目录；以后追加需求时没有回归门')
+  else {
+    const tests = listFiles(testDir)
+    if (tests.length === 0) warn(scope, 'test/ 目录为空')
+    for (const file of tests) {
+      if (!file.endsWith('.test.mjs')) warn(scope, `测试文件应命名为 *.test.mjs：test/${file}`)
+    }
   }
 
   return manifest
@@ -411,15 +433,70 @@ function checkSkill(slug) {
   }
   if (meta.name !== slug) fail(scope, `frontmatter name (${meta.name ?? '缺失'}) 必须等于目录名 ${slug}`)
   const description = meta.description ?? ''
+  // 中文信息密度高：达标线按语种区分，避免把"写得准"误判成"写得太短"。
+  const minLength = /[\u4e00-\u9fff]/.test(description) ? 24 : 40
   if (description === '') fail(scope, '缺少 description，Skill 不会被正确路由')
-  else if (description.length < 40) warn(scope, 'description 太短，模型难以判断何时该加载它')
-  else if (description.length > 1024) fail(scope, 'description 超过 1024 字符')
+  else if (description.length < minLength) {
+    warn(scope, `description 太短（${description.length} < ${minLength}），模型难以判断何时该加载它`)
+  } else if (description.length > 1024) fail(scope, 'description 超过 1024 字符')
   if (!source.slice(match[0].length).trim().startsWith('#')) warn(scope, '正文建议以一级标题开头')
 
   // 引用的本地资源必须存在
   const body = source.slice(match[0].length)
   for (const ref of body.matchAll(/`(references\/[^`\s]+|scripts\/[^`\s]+|assets\/[^`\s]+)`/g)) {
     if (!existsSync(join(dir, ref[1]))) warn(scope, `正文引用了不存在的资源：${ref[1]}`)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 单元登记表
+// ---------------------------------------------------------------------------
+function checkRegistry(registry, packageSlugs, skillSlugs) {
+  if (registry.schema !== 1) fail('registry', `registry/units.json 的 schema 必须是 1，当前 ${registry.schema}`)
+  if (!Array.isArray(registry.units)) {
+    fail('registry', 'registry/units.json 缺少 units 数组')
+    return
+  }
+  const seen = new Set()
+  for (const unit of registry.units) {
+    const scope = unit.kind === 'plugin' ? `packages/${unit.slug}` : `skills/${unit.slug}`
+    const key = `${unit.kind}/${unit.slug}`
+    if (!KINDS.includes(unit.kind)) fail('registry', `kind 非法：${unit.kind}（${unit.slug}）`)
+    if (!STATUSES.includes(unit.status)) fail(scope, `status 非法：${unit.status}`)
+    if (!isSemver(unit.version)) fail(scope, `version 不是合法 semver：${unit.version}`)
+    if (typeof unit.summary !== 'string' || unit.summary.trim() === '') fail(scope, 'registry 缺少 summary')
+    if (seen.has(key)) fail(scope, 'registry 里重复登记')
+    seen.add(key)
+
+    if (!existsSync(unitDir(unit))) {
+      fail(scope, 'registry 登记了不存在的单元目录')
+      continue
+    }
+
+    const logPath = changelogPath(unit)
+    if (!existsSync(logPath)) fail(scope, '缺少单元 CHANGELOG.md')
+    else {
+      const latest = firstChangelogVersion(readFileSync(logPath, 'utf8'))
+      if (latest === null) fail(scope, 'CHANGELOG.md 没有版本段（## [x.y.z] - 日期）')
+      else if (latest !== unit.version) fail(scope, `CHANGELOG 最新版本 ${latest} 与 registry ${unit.version} 不一致`)
+    }
+
+    if (unit.kind === 'plugin') {
+      const manifestPath = join(ROOT, 'packages', unit.slug, 'package.json')
+      if (existsSync(manifestPath)) {
+        const manifest = readJson(scope, manifestPath)
+        if (manifest !== null && manifest.version !== unit.version) {
+          fail(scope, `package.json version ${manifest.version} 与 registry ${unit.version} 不一致（运行 scripts/release.mjs 同步）`)
+        }
+      }
+    }
+  }
+
+  for (const slug of packageSlugs) {
+    if (!seen.has(`plugin/${slug}`)) fail(`packages/${slug}`, '未在 registry/units.json 登记')
+  }
+  for (const slug of skillSlugs) {
+    if (!seen.has(`skill/${slug}`)) fail(`skills/${slug}`, '未在 registry/units.json 登记')
   }
 }
 
@@ -433,8 +510,23 @@ const skillSlugs = existsSync(join(ROOT, 'skills'))
   ? readdirSync(join(ROOT, 'skills')).filter(name => statSync(join(ROOT, 'skills', name)).isDirectory()).sort()
   : []
 
+let registry
+try {
+  registry = await readRegistry()
+  checkRegistry(registry, packageSlugs, skillSlugs)
+} catch (error) {
+  fail('registry', `读取 registry/units.json 失败：${error.message}`)
+}
+
+try {
+  const { inSync, changes } = await syncIndex({ check: true })
+  if (!inSync) fail('repo', `生成的索引过期（${changes.join('、')}），运行 node scripts/sync-index.mjs`)
+} catch (error) {
+  fail('repo', error.message)
+}
+
 console.log(`dsh-forge 校验  ${ROOT}`)
-console.log(`  packages: ${packageSlugs.length}   skills: ${skillSlugs.length}${strict ? '   模式: strict' : ''}\n`)
+console.log(`  packages: ${packageSlugs.length}   skills: ${skillSlugs.length}   units: ${registry?.units?.length ?? 0}${strict ? '   模式: strict' : ''}\n`)
 
 for (const slug of packageSlugs) {
   const before = findings.length
@@ -454,7 +546,7 @@ for (const slug of skillSlugs) {
   console.log(`${errors === 0 ? '✓' : '✗'} skills/${slug}${warns > 0 ? `   (${warns} warn)` : ''}`)
 }
 
-for (const required of ['README.md', 'LICENSE', 'CHANGELOG.md', 'docs/00-quickstart.md']) {
+for (const required of ['README.md', 'AGENTS.md', 'LICENSE', 'CHANGELOG.md', 'docs/00-quickstart.md', 'docs/06-versioning-and-release.md', 'registry/units.json']) {
   if (!existsSync(join(ROOT, required))) fail('repo', `缺少仓库文件 ${required}`)
 }
 

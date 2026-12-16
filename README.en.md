@@ -2,77 +2,76 @@
 
 [中文说明](README.md) · [MIT](LICENSE) · Node ≥ 20
 
-A private workbench for **DeepSeek Harness (DSH)** plugin bundles and skills: templates, a scaffolder, a structural validator, and two examples that show a visible result the moment they are installed.
+A long-lived workbench for **DeepSeek Harness (DSH)** plugin bundles and skills: one repo root, many independent units, each with its own version, changelog, tests and docs. Humans and AI agents follow the same rules.
 
-The repo exists to make "add a plugin" a mechanical step instead of a redesign: copy a template, fill the TODOs, run the validator.
-
-Principles:
-
-- **No build step** — native ESM, no bundler, no committed artifacts. `node scripts/validate.mjs` is the whole build.
-- **Four gates** — static validation, contract smoke, activation in a profile, and one real call or one refreshed page. The first two alone are not done.
-- **One bundle, one job** — one tool, one tool family, or one UI element. Split, do not merge.
+- **No build step** — native ESM, no bundler, no committed artifacts.
+- **Independent units** — a unit is a directory you can install, disable, version and tag on its own. The root only holds governance and tooling.
+- **Four gates** — structure (`validate`) → automated (`smoke` + unit tests) → activation (install into a profile) → behaviour (one real call or one refreshed page).
 
 ## Layout
 
 ```
-packages/<slug>/      plugin bundle: manifest + patch + runtime entry (+ client.js)
-skills/<slug>/        skill: SKILL.md + optional references/ scripts/ assets/
-templates/            scaffolds copied by scripts/new-*
-scripts/              validate / new-plugin / new-skill / install-skill
-docs/                 quickstart, plugin anatomy, skill anatomy, conventions, verification
+AGENTS.md                   hard contract for AI agents and scripts
+registry/units.json         unit registry: inventory, versions, status — the only index
+packages/<slug>/            plugin unit: manifest + patch + entry (+ client.js + test/ + CHANGELOG)
+skills/<slug>/              skill unit: SKILL.md + CHANGELOG + references/ scripts/ assets/
+templates/                  scaffolds copied by scripts/new-*
+scripts/                    validate / smoke / test / sync-index / release / new-* / install-skill
+docs/                       00 quickstart · 01 plugin · 02 skill · 03 conventions · 04 verification
+                            05 layout & scaling · 06 versioning & release · 07 collaboration · INDEX
 ```
 
-Every bundle has the same shape:
-
-```
-package.json        exports / files / dsh.bundle / dsh.client
-cordis.patch.yml    inserts one row into the profile's plugin table
-index.js            Host half: apply(ctx, config)
-client.js           optional Web half, loaded without a build
-locale/en.json      display title + description (en and zh required here)
-locale/zh.json
-docs/DETAIL.md      detail page: features / usage / limitations
-icon.svg            original artwork, ≤ 256 KiB, inside the package
-```
+Generated, never hand-edited: the `units:begin/end` block in this repo's Chinese README and `docs/INDEX.md`.
 
 ## Quick start
 
 ```bash
 git clone https://github.com/xiaren-zhuxin1/dsh-forge.git
 cd dsh-forge
-node scripts/validate.mjs
+node scripts/validate.mjs --strict
+node scripts/smoke.mjs
+node scripts/test.mjs
 
-# an existing UI example: badge in the composer dock
-# an existing tool example: forge_echo (text, length, sha256)
-node scripts/new-plugin.mjs time-badge --kind ui --title "Time badge"
+node scripts/new-plugin.mjs time-badge --kind ui --title "Time badge" --description "..."
 node scripts/new-skill.mjs pdf-split --description "Use when a task needs to split a scanned PDF into per-page images."
 ```
 
-Install a bundle with **Plugins** > **Add plugin** and pick the package directory. A skill is installed into `$DSH_HOME/skills` with `node scripts/install-skill.mjs <slug>`, and only appears in a **new session**.
+Scaffolding also registers the unit in `registry/units.json` and regenerates the index. Install a bundle with **Plugins** > **Add plugin** (pick the package directory); install a skill with `node scripts/install-skill.mjs <slug>` and verify it in a **new session**.
 
 ## Commands
 
 | Command | Effect |
 | --- | --- |
-| `node scripts/validate.mjs` | validate every bundle and skill |
-| `node scripts/validate.mjs <slug>` | validate one |
-| `node scripts/validate.mjs --strict` | treat warnings as failures (CI) |
-| `node scripts/smoke.mjs [slug]` | load each bundle with a fake ctx and check the registered shapes |
-| `node scripts/new-plugin.mjs <slug> [--kind host\|ui]` | scaffold a bundle |
-| `node scripts/new-skill.mjs <slug> --description "..."` | scaffold a skill |
-| `node scripts/install-skill.mjs <slug> [--copy]` | link or copy a skill into `$DSH_HOME/skills` |
+| `node scripts/validate.mjs [slug] [--strict]` | structure + registry + index consistency |
+| `node scripts/smoke.mjs [slug]` | load each bundle with a fake ctx, check registered shapes |
+| `node scripts/test.mjs [slug]` | unit tests via `node --test` |
+| `node scripts/sync-index.mjs` | regenerate the unit table and `docs/INDEX.md` |
+| `node scripts/release.mjs <slug> --bump patch\|minor\|major` | bump version, promote changelog, validate, commit, tag |
+| `node scripts/new-plugin.mjs` / `new-skill.mjs` | scaffold + register |
+| `node scripts/install-skill.mjs <slug> [--copy\|--list]` | link or copy a skill into `$DSH_HOME/skills` |
 
-## What the validator proves, and what it does not
+CI lives in `templates/ci/validate.yml`; copy it to `.github/workflows/validate.yml` once the pushing credential has `workflow` scope.
 
-It proves the manifest, patch dialect, entry syntax, locale metadata, icon bytes, `files` coverage and skill frontmatter are self-consistent. The smoke script proves `apply` / `factory` run and register well-shaped tools and slots. Neither proves that the profile can resolve your patch, that the tool schema is accepted at runtime, or that a slot exists. Those need an install and one observed call — see [docs/04-verification.md](docs/04-verification.md).
+## Append or create
 
-## Docs
+Prefer appending when the result shares the same visible place, the same on/off switch, the same dependency set and the same narrative. Create a new unit when it needs its own switch, its own release cadence, a heavy dependency, its own icon/detail page, or when one file would pass ~400 lines. Full decision table: [docs/05-layout-and-scaling.md](docs/05-layout-and-scaling.md).
 
-- [Quickstart](docs/00-quickstart.md)
-- [Plugin anatomy](docs/01-plugin-anatomy.md)
-- [Skill anatomy](docs/02-skill-anatomy.md)
-- [Conventions](docs/03-conventions.md)
-- [Verification](docs/04-verification.md)
+Appending means four moves together: implementation, a test assertion, a `CHANGELOG` entry, and the limitations section of `DETAIL.md`.
+
+## Versioning
+
+- Per-unit semver. Plugin truth in `package.json`, skill truth in `registry/units.json`; both must match the first version heading of the unit's `CHANGELOG.md` (enforced by `validate`).
+- Tags are `<slug>@v<version>`, annotated, on `main`; never moved, reused or force-pushed.
+- Only `scripts/release.mjs` writes versions. Breaking contract list and 0.x rules: [docs/06-versioning-and-release.md](docs/06-versioning-and-release.md).
+
+## Who reads what
+
+| Reader | Entry | Then |
+| --- | --- | --- |
+| Human (develop/review) | [CONTRIBUTING.md](CONTRIBUTING.md) | collaboration → conventions → unit → verification |
+| Human (install only) | quick start above | install → plugin row → new session |
+| AI agent | [AGENTS.md](AGENTS.md) | hard rules → relevant docs → the unit's definition of done |
+| New maintainer | [docs/00-quickstart.md](docs/00-quickstart.md) | quickstart → anatomy → conventions |
 
 ## License
 

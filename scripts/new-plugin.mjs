@@ -11,6 +11,7 @@ import { cp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { findUnit, readRegistry, syncIndex, writeRegistry } from './lib/registry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -52,11 +53,14 @@ if (!['host', 'ui'].includes(kind)) usage(`--kind 只能是 host 或 ui：${kind
 
 const target = join(ROOT, 'packages', slug)
 if (existsSync(target)) usage(`packages/${slug} 已存在`)
+const registry = await readRegistry()
+if (findUnit(registry, slug) !== undefined) usage(`registry/units.json 里已经登记了 ${slug}；换 slug，或先手动清理旧登记`)
 
 const words = slug.split('-')
 const defaultTitle = [words[0][0].toUpperCase() + words[0].slice(1), ...words.slice(1)].join(' ')
 const title = options.title ?? defaultTitle
 const description = options.description ?? 'TODO: 一句话说明这个插件提供什么能力，用户在哪能看到它。'
+const today = new Date().toISOString().slice(0, 10)
 
 const templateDir = join(ROOT, 'templates', kind === 'ui' ? 'plugin-ui' : 'plugin-host')
 await cp(templateDir, target, { recursive: true })
@@ -67,6 +71,7 @@ const replacements = {
   '{{package}}': `@forge/${slug}`,
   '{{title}}': title,
   '{{description}}': description,
+  '{{date}}': today,
   '{{year}}': String(new Date().getFullYear()),
 }
 
@@ -85,12 +90,27 @@ async function rewrite(dir) {
 
 await rewrite(target)
 
+// 登记：registry 是唯一索引，脚手架负责写第一行，避免"目录建了但没登记"的漂移。
+registry.units.push({
+  slug,
+  kind: 'plugin',
+  version: '0.1.0',
+  status: 'experimental',
+  since: today,
+  summary: description,
+})
+await writeRegistry(registry)
+const index = await syncIndex()
+
 console.log(`✓ 已生成 packages/${slug}（${kind}）`)
+console.log(`✓ 已登记 registry/units.json，索引更新：${index.changes.join('、') || '无变化'}`)
 console.log(`
 下一步：
   1. 写实现        packages/${slug}/index.js${kind === 'ui' ? ' 与 client.js' : ''}
-  2. 改显示文案    packages/${slug}/locale/en.json、locale/zh.json
-  3. 改详情文档    packages/${slug}/docs/DETAIL.md
-  4. 校验          node scripts/validate.mjs ${slug}
-  5. 装进 DSH      Plugins > Add plugin > 选 packages/${slug} 目录，新会话验证
+  2. 写测试        packages/${slug}/test/*.test.mjs（现在只有骨架断言，补真实行为）
+  3. 改显示文案    packages/${slug}/locale/en.json、locale/zh.json
+  4. 改详情文档    packages/${slug}/docs/DETAIL.md
+  5. 三关校验      node scripts/validate.mjs ${slug} --strict && node scripts/smoke.mjs ${slug} && node scripts/test.mjs ${slug}
+  6. 装进 DSH      Plugins > Add plugin > 选 packages/${slug} 目录，新会话验证
+  7. 首次发布      node scripts/release.mjs ${slug} --tag-only
 `)

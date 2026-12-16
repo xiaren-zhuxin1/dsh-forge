@@ -5,12 +5,15 @@ Skill 不是插件，它不注册能力、不跑代码。它是一份**任务做
 ```
 skills/pdf-split/
 ├── SKILL.md             # 必需：frontmatter + 正文
+├── CHANGELOG.md         # 必需：首个版本段 = registry 里的版本
 ├── references/          # 可选：长文档、参数表、样例，按需读
 │   └── flags.md
 ├── scripts/             # 可选：可执行辅助脚本
 │   └── split.py
 └── assets/              # 可选：模板、字体、图片
 ```
+
+Skill 也有版本：真值在 `registry/units.json`（Skill 没有 manifest），由 `node scripts/release.mjs <slug> --bump ...` 统一写入，`CHANGELOG.md` 的首个版本段必须与之相等。语义化版本与破坏性清单见 [版本与发布](06-versioning-and-release.md)。
 
 ## 1. frontmatter 只有两个字段
 
@@ -23,8 +26,8 @@ description: Use when adding or changing a DSH plugin bundle or skill inside the
 
 | 字段 | 规则 |
 | --- | --- |
-| `name` | 必须等于目录名，kebab-case |
-| `description` | 必填，40–1024 字符；这是**唯一的路由依据** |
+| `name` | 必须等于目录名，kebab-case；改名等于换了一个单元（破坏性） |
+| `description` | 必填；这是**唯一的路由依据**。中文描述 ≥ 24 字符，英文 ≥ 40 字符，上限 1024（校验器按语种判定） |
 
 `description` 的写法：
 
@@ -90,10 +93,11 @@ node scripts/install-skill.mjs --list             # 看仓库里哪些装了
 ## 5. 校验
 
 ```bash
-node scripts/validate.mjs pdf-split
+node scripts/validate.mjs pdf-split --strict   # frontmatter、description 长度、资源引用、registry 一致性
+node scripts/sync-index.mjs                     # 新 Skill 登记后重生成索引
 ```
 
-会检查：frontmatter 是否存在、`name` 是否等于目录名、`description` 是否过短/超长、正文是否以标题开头、引用的本地资源是否存在。
+会检查：frontmatter 是否存在、`name` 是否等于目录名、`description` 长度（中文 ≥ 24 / 英文 ≥ 40，上限 1024）、正文是否以标题开头、引用的本地资源是否存在、registry 里是否登记、CHANGELOG 首个版本段是否等于 registry 版本。
 
 不检查：内容质量、命令能否跑通、路由是否真的命中。这三件事只能靠做完一次真实任务来确认。
 

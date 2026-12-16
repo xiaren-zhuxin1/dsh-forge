@@ -15,3 +15,24 @@
 - feat(skill): `dsh-forge-scaffold` —— 在本仓库新建/修改插件与 Skill 时加载。
 - docs: 快速上手、插件解剖、Skill 解剖、仓库约定、验证清单。
 - chore(ci): 提供 `templates/ci/validate.yml`（push/PR 跑 validate --strict + smoke + 脚手架冒烟）；放到 `.github/workflows/` 即可启用。
+
+## [0.2.0] - 2026-12-16 —— 可生长的工程结构
+
+### 新增
+
+- feat(registry): 新增 `registry/units.json` 单元登记表（清单 / 版本 / 状态），作为唯一索引。
+- feat(scripts): `sync-index.mjs` 从登记表生成 README 单元表与 `docs/INDEX.md`；`validate` 检查索引是否过期。
+- feat(scripts): `test.mjs` + 每个插件的 `test/` 单元测试（node:test）；`validate` 会警告缺测试的插件。
+- feat(scripts): `release.mjs` 统一写版本：`--bump` / `--set` / `--tag-only` / `--dry-run`，收 changelog、重生成索引、校验、提交、打 `<slug>@v<version>` tag。
+- feat(scripts): `new-plugin.mjs` / `new-skill.mjs` 自动建 `CHANGELOG` 与 `test/`、登记 registry、重生成索引。
+- feat(docs): `AGENTS.md`（AI/脚本硬契约）、`docs/05-layout-and-scaling.md`（追加 vs 新建）、`docs/06-versioning-and-release.md`（独立版本与发布）、`docs/07-collaboration.md`（人工/AI 流程、PR、评审、并发）。
+- feat(docs): README 重构为「治理层 / 单元层 / 模块层」，增加单元索引、发版流程、读者分流。
+- feat(units): `echo-tool` 与 `hello-dock` 增加单元测试（8 条断言）与 `CHANGELOG.md`。
+
+### 变更
+
+- chore(validate): Skill `description` 长度按语种判定（中文 ≥ 24 / 英文 ≥ 40）。
+- chore(validate): `files` 覆盖检查排除 `CHANGELOG.md`、`test/`（不随包分发）。
+- chore(templates): 插件模板带 `test/` 与 `CHANGELOG.md`；Host 模板的工具描述改为可直接通过的占位文案。
+
+> 仓库级版本号只用于标记结构演进，不对应任何可安装产物；单元版本各自独立。

@@ -4,14 +4,17 @@ DSH 的插件单位是 **bundle**：一个 npm 包形状的目录，`package.jso
 
 ```
 packages/echo-tool/
-├── package.json          # manifest：name / exports / files / dsh
+├── package.json          # manifest：name / version / exports / files / dsh
 ├── cordis.patch.yml      # 往 profile 插件表插行
-├── index.js              # Host 半区：apply(ctx, config)
+├── index.js              # 薄入口：apply(ctx, config)，只做注册
+├── lib/                  # 需要时才建：实现模块，纯函数优先
 ├── client.js             # 可选：Web 半区，不过构建
+├── test/*.test.mjs       # 回归门：node:test，零依赖
 ├── locale/en.json        # 显示文案（en + zh 是本仓库约定）
 ├── locale/zh.json
 ├── docs/DETAIL.md        # 插件详情页正文
-└── icon.svg              # 插件图标
+├── icon.svg              # 插件图标
+└── CHANGELOG.md          # 首个版本段 = registry 里的版本
 ```
 
 ## 1. manifest
@@ -207,9 +210,18 @@ Plugin Manager 和 Settings 在**不激活插件**的前提下读这些资源，
 
 | 现象 | 多半是 |
 | --- | --- |
+| `validate` 报 registry 不一致 | 手改了版本或 changelog；用 `release.mjs` 重做 |
+| `validate` 报"生成的索引过期" | 改了 registry 没跑 `sync-index.mjs` |
 | 插件行出现但 `disabled`，或 `overridden` | 高优先级 patch 层赢了你；检查是否有同 `id` 的行 |
 | 装完 `restart-required` | 替换已安装包时必须重启才加载新的 JS 模块代 |
 | 工具调用不出现在列表里 | `inject: ['tools']` 缺失，或 `ctx.tools.register` 没在 `apply` 里执行 |
 | 页面上没有元素 | `dsh.client.immediately`、`exports["./client"]`、插槽名三者之一错 |
 | 图标不显示 | 路径指到包外、超过 256 KiB，或字节不是声明格式 |
 | 详情页显示失败 + Retry | `meta.detail` 路径错或文件超过 1 MiB |
+
+## 7. 版本与变更记录
+
+- 版本真值在 `package.json` 的 `version`，必须与 `registry/units.json`、`CHANGELOG.md` 首个版本段三者相等。
+- 版本只由 `node scripts/release.mjs <slug> --bump patch|minor|major` 改，手改会被 `validate --strict` 抓住。
+- 什么算破坏性、0.x 规则、tag 格式见 [版本与发布](06-versioning-and-release.md)。
+- 追加需求时，`Unreleased` 段与 `docs/DETAIL.md` 的限制段要一起动，别等发版再补。

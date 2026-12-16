@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "generatedBy": "scripts/sync-index.mjs",
+  "units": [
+    {
+      "slug": "echo-tool",
+      "kind": "plugin",
+      "version": "0.1.0",
+      "status": "stable",
+      "since": "2026-12-16",
+      "summary": "零依赖 Host 工具示例：注册 forge_echo 回显文本并给出长度与 sha256。"
+    },
+    {
+      "slug": "hello-dock",
+      "kind": "plugin",
+      "version": "0.1.0",
+      "status": "stable",
+      "since": "2026-12-16",
+      "summary": "Web UI 示例：在 composer dock 插槽画一枚 dsh-forge 徽章。"
+    },
+    {
+      "slug": "dsh-forge-scaffold",
+      "kind": "skill",
+      "version": "0.1.0",
+      "status": "stable",
+      "since": "2026-12-16",
+      "summary": "在本仓库新建或修改插件/Skill 时加载的开发流程 skill。"
+    }
+  ]
+}
