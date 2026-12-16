@@ -13,5 +13,5 @@
 
 - **类型**：`插件` 是可安装的 bundle（`packages/<slug>`）；`Skill` 是 `SKILL.md`（`skills/<slug>`）。
 - **版本**：每个单元独立 semver。插件的真值在它的 `package.json`，Skill 的真值在 `registry/units.json`；两处必须与 changelog 的最新版本段一致。
-- **状态**：`实验` 可以先变；`稳定` 的改动要遵守 [版本与发布](06-versioning-and-release.md) 的兼容性规则；`弃用` 仍可用但不再加功能；`归档` 只读保留。
+- **状态**：`实验` 可以先变；`稳定` 的改动要遵守 [约定与版本](03-conventions.md#版本) 的兼容性规则；`弃用` 仍可用但不再加功能；`归档` 只读保留。
 - **入口**：插件目录下 `package.json` 的 `exports["."]` 是 Host 入口，`docs/DETAIL.md` 是插件详情页正文。

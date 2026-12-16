@@ -4,19 +4,22 @@
 
 ## Unreleased
 
-## [0.1.0] - 2026-12-16
+## [0.3.0] - 2026-12-16 —— 收敛
 
-### 新增
+### 变更
 
-- feat(repo): 建立仓库骨架 —— `packages/` 插件区、`skills/` 技能区、`templates/` 脚手架、`docs/` 规则、`scripts/` 工具链。
-- feat(scripts): `validate.mjs` 静态校验（manifest / patch 方言 / 入口语法 / locale / 图标 / files / SKILL frontmatter），支持单包过滤与 `--strict`。
-- feat(scripts): `smoke.mjs` 契约冒烟 —— 用假 ctx 真跑 `apply` / `client.js` 的 `factory`，检查工具与插槽注册形状。
-- feat(scripts): `new-plugin.mjs`、`new-skill.mjs`、`install-skill.mjs` 三个脚手架与安装脚本。
-- feat(hello-dock): 最小可用 Web UI 插件示例，往 `conversation.composer.dock` 挂一枚徽章。
-- feat(echo-tool): 零依赖 Host 工具插件示例，注册 `forge_echo`（回显 + 长度 + sha256）。
-- feat(skill): `dsh-forge-scaffold` —— 在本仓库新建/修改插件与 Skill 时加载。
-- docs: 快速上手、插件解剖、Skill 解剖、仓库约定、验证清单。
-- chore(ci): 提供 `templates/ci/validate.yml`（push/PR 跑 validate --strict + smoke + 脚手架冒烟）；放到 `.github/workflows/` 即可启用。
+- docs: 合并 `docs/06-versioning-and-release` 进 `docs/03-conventions`（约定与版本），版本规则只留一处。
+- docs: 删除 `docs/07-collaboration`，人工流程并入 `CONTRIBUTING.md`，AI 流程留在 `AGENTS.md`。
+- docs: 删除 `docs/00-quickstart`（并入 README 快速开始）与 `README.en.md`（镜像文档必然漂移）。
+- docs: `AGENTS.md` 只保留事实源 / 硬规则 / 完成定义 / 问人条件，细节改为链接；README 从 258 行压到约 180 行。
+- docs: 插件解剖去掉与 03 重复的版本段，改为指向 `03#版本`。
+- chore(tests): UI 与 Host 模板测试只留行为断言，注册形状交给 `smoke`，同一逻辑不再维护两遍。
+- chore(tests): `hello-dock` 测试 4 条压到 2 条（id/插槽由 smoke 覆盖）。
+
+### 移除
+
+- `docs/00-quickstart.md`、`docs/06-versioning-and-release.md`、`docs/07-collaboration.md`、`README.en.md`。
+- 迁移：读 `docs/05` 看生长规则，`docs/03` 看约定与版本，`CONTRIBUTING.md` 看人工流程，`AGENTS.md` 看 AI 契约。
 
 ## [0.2.0] - 2026-12-16 —— 可生长的工程结构
 
@@ -42,3 +45,17 @@
 - fix(scripts): `docs/INDEX.md` 里的单元链接改为相对 `docs/` 的路径（原先指向不存在的 `docs/packages/...`）。
 
 > 仓库级版本号只用于标记结构演进，不对应任何可安装产物；单元版本各自独立。
+
+## [0.1.0] - 2026-12-16
+
+### 新增
+
+- feat(repo): 建立仓库骨架 —— `packages/` 插件区、`skills/` 技能区、`templates/` 脚手架、`docs/` 规则、`scripts/` 工具链。
+- feat(scripts): `validate.mjs` 静态校验（manifest / patch 方言 / 入口语法 / locale / 图标 / files / SKILL frontmatter），支持单包过滤与 `--strict`。
+- feat(scripts): `smoke.mjs` 契约冒烟 —— 用假 ctx 真跑 `apply` / `client.js` 的 `factory`，检查工具与插槽注册形状。
+- feat(scripts): `new-plugin.mjs`、`new-skill.mjs`、`install-skill.mjs` 三个脚手架与安装脚本。
+- feat(hello-dock): 最小可用 Web UI 插件示例，往 `conversation.composer.dock` 挂一枚徽章。
+- feat(echo-tool): 零依赖 Host 工具插件示例，注册 `forge_echo`（回显 + 长度 + sha256）。
+- feat(skill): `dsh-forge-scaffold` —— 在本仓库新建/修改插件与 Skill 时加载。
+- docs: 快速上手、插件解剖、Skill 解剖、仓库约定、验证清单。
+- chore(ci): 提供 `templates/ci/validate.yml`（push/PR 跑 validate --strict + smoke + 脚手架冒烟）；放到 `.github/workflows/` 即可启用。

@@ -546,7 +546,7 @@ for (const slug of skillSlugs) {
   console.log(`${errors === 0 ? '✓' : '✗'} skills/${slug}${warns > 0 ? `   (${warns} warn)` : ''}`)
 }
 
-for (const required of ['README.md', 'AGENTS.md', 'LICENSE', 'CHANGELOG.md', 'docs/00-quickstart.md', 'docs/06-versioning-and-release.md', 'registry/units.json']) {
+for (const required of ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'LICENSE', 'CHANGELOG.md', 'docs/03-conventions.md', 'registry/units.json']) {
   if (!existsSync(join(ROOT, required))) fail('repo', `缺少仓库文件 ${required}`)
 }
 
