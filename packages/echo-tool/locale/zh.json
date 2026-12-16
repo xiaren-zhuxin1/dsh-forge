@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Forge 回声工具",
+    "description": "注册 forge_echo 工具：零依赖 Host 插件示例，回显文本并给出长度与 sha256。",
+    "detail": "docs/DETAIL.md"
+  }
+}

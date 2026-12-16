@@ -1,0 +1,53 @@
+name: 插件 / Skill 提案
+description: 提一个新插件或新 Skill 的想法，先定形态再动手
+labels: [proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提之前先想清三件事：结果出现在哪、谁来用、怎么验证。判不清产品形态的提案通常会被退回补信息。
+
+  - type: input
+    id: name
+    attributes:
+      label: 建议的 slug
+      description: kebab-case，插件会变成 @forge/<slug>，Skill 则直接同名
+      placeholder: time-badge
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 产物形态
+      options:
+        - Host 插件（注册工具 / 监听事件 / 提供服务）
+        - Web UI 插件（界面上的元素或面板）
+        - Skill（一套任务做法）
+        - 还不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 结果
+      description: 装上去之后，用户在哪里看到什么，或者模型多出什么能力
+      placeholder: 在输入框下方出现一个显示本地时间的徽章；或模型多一个 repo_stats 工具，参数是目录路径。
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: 怎么算验证通过
+      description: 给出可执行的检查：调用什么、看哪个字段、页面上出现什么
+      placeholder: 让模型调用一次，返回的文件数应与 `find . -type f | wc -l` 一致。
+    validations:
+      required: true
+
+  - type: textarea
+    id: limits
+    attributes:
+      label: 已知边界 / 不做的事
+      description: 依赖什么、在什么情况下会失败、这一版明确不做什么

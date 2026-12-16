@@ -1,0 +1,20 @@
+# 依赖与构建产物
+node_modules/
+dist/
+lib/
+*.tsbuildinfo
+
+# 本地调试
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.env
+.env.*
+!.env.example
+
+# 安装到 profile 时产生的链接与日志
+*.log
+*.tmp
+.dsh-local/

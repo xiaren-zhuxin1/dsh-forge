@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "{{title}}",
+    "description": "{{description}}",
+    "detail": "docs/DETAIL.md"
+  }
+}

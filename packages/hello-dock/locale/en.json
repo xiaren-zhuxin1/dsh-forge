@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Forge bench badge",
+    "description": "Draws a small dsh-forge badge in the composer dock, so a freshly installed Web UI plugin has a visible result.",
+    "detail": "docs/DETAIL.md"
+  }
+}

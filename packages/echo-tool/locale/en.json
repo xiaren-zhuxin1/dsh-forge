@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Forge echo tool",
+    "description": "Registers the forge_echo tool, a zero-dependency Host plugin sample that echoes text with its length and sha256.",
+    "detail": "docs/DETAIL.md"
+  }
+}

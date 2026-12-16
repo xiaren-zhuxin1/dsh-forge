@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Forge 工位徽章",
+    "description": "在输入框下方的 composer dock 里画一枚 dsh-forge 徽章，用来确认 Web UI 插件链路是通的。",
+    "detail": "docs/DETAIL.md"
+  }
+}

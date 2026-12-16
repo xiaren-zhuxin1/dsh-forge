@@ -1,0 +1,24 @@
+{
+  "name": "@forge/echo-tool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "零依赖的 Host 工具插件示例：注册 forge_echo 工具，回显文本并给出长度与 sha256。",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

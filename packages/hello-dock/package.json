@@ -1,0 +1,33 @@
+{
+  "name": "@forge/hello-dock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "在输入框下方的 composer dock 里画一枚 Forge 徽章，用来确认 Web UI 插件链路通了。",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

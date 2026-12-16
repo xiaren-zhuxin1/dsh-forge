@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Forge bench badge">
+  <rect x="2" y="2" width="32" height="32" rx="8" fill="#1f2937"/>
+  <path d="M10 24.5 18 9l8 15.5" fill="none" stroke="#f5b642" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 24.5h8" stroke="#f5b642" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="18" cy="6.6" r="1.6" fill="#6fb3ff"/>
+</svg>

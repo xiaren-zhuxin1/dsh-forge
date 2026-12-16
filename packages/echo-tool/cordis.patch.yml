@@ -1,0 +1,3 @@
+- insert:
+    - id: echo-tool
+      name: '@forge/echo-tool'
