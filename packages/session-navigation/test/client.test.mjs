@@ -21,7 +21,9 @@ function loadPlugin(options = {}) {
       if (selector === '.dsh-sn-hover') return anchor
       return null
     },
-    elementFromPoint: () => null,
+    elementFromPoint: () => (options.pointerInside === true
+      ? { closest: selector => (selector === '.dsh-sn-hover' || selector === '.dsh-sn-menu' ? {} : null) }
+      : null),
     addEventListener: () => {},
     removeEventListener: () => {},
   }
@@ -127,7 +129,7 @@ test('悬浮按钮直接出最近会话菜单（不经过完整面板）', () =>
   // 交互本身需要浏览器事件循环；这里钉住实现的关键点：悬浮延时、插件级状态机、portal、菜单类名。
   assert.match(source, /HOVER_OPEN_DELAY/)
   assert.match(source, /createHoverMenuController/)
-  assert.match(source, /hoverMenu\.enter\(\)/)
+  assert.match(source, /hoverMenu\.enter\(event\)/)
   assert.match(source, /ReactDOM\.createPortal/)
   assert.match(source, /className: 'dsh-sn-menu'/)
   assert.match(source, /role: 'menuitem'/)
@@ -162,4 +164,21 @@ test('流式重渲染反复 enter 不会取消已打开的悬浮菜单', async (
   }
   hoverMenu.close()
   assert.equal(hoverMenu.getSnapshot().open, false)
+})
+
+test('指针仍在按钮上时，重渲染补发的 mouseleave 不会关闭菜单', async () => {
+  const { registrations } = loadPlugin({ pointerInside: true })
+  const hoverMenu = registrations[0].options.inject().hoverMenu
+  hoverMenu.enter({ clientX: 12, clientY: 12 })
+  await new Promise(resolve => setTimeout(resolve, HOVER_OPEN_WAIT))
+  assert.equal(hoverMenu.getSnapshot().open, true)
+  // 模拟流式输出期间按钮节点被替换：浏览器补发 mouseleave，但指针坐标仍在按钮内。
+  hoverMenu.leave({ clientX: 12, clientY: 12 })
+  await new Promise(resolve => setTimeout(resolve, 260))
+  assert.equal(hoverMenu.getSnapshot().open, true, '指针仍在按钮上时不应关闭')
+  hoverMenu.close()
+})
+
+test('不监听 scroll：打字机自动跟随滚动不会关闭菜单', () => {
+  assert.doesNotMatch(source, /addEventListener\('scroll'/)
 })

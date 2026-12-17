@@ -876,7 +876,8 @@ window.__ModuleLoader__.load({
         return true
       }
 
-      const enter = () => {
+      const enter = event => {
+        if (event !== undefined && typeof event.clientX === 'number') pointer = { x: event.clientX, y: event.clientY }
         cancelClose()
         if (snapshot.open || openTimer !== null) return
         openTimer = window.setTimeout(() => {
@@ -889,10 +890,16 @@ window.__ModuleLoader__.load({
         }, HOVER_OPEN_DELAY)
       }
 
-      const leave = () => {
+      const leave = event => {
+        if (event !== undefined && typeof event.clientX === 'number') pointer = { x: event.clientX, y: event.clientY }
         if (openTimer !== null) {
           window.clearTimeout(openTimer)
           openTimer = null
+        }
+        // 头部重渲染可能把按钮节点换掉并补发 mouseleave；指针其实还在按钮/菜单上时不关。
+        if (pointerInside()) {
+          cancelClose()
+          return
         }
         if (snapshot.open) scheduleClose()
       }
@@ -960,16 +967,16 @@ window.__ModuleLoader__.load({
           if (target instanceof Element && (target.closest('.dsh-sn-hover') !== null || target.closest('.dsh-sn-menu') !== null)) return
           hoverMenu.close()
         }
-        const onViewportChange = () => hoverMenu.close()
+        // 注意：不监听 scroll。打字机输出/自动跟随会持续触发会话区域的 scroll，
+        // 监听它会把手悬浮菜单一次次关掉；菜单是 fixed 定位，滚动时不需要关闭。
+        const onResize = () => hoverMenu.close()
         document.addEventListener('keydown', onKeyDown, true)
         document.addEventListener('pointerdown', onPointerDown, true)
-        window.addEventListener('scroll', onViewportChange, true)
-        window.addEventListener('resize', onViewportChange)
+        window.addEventListener('resize', onResize)
         return () => {
           document.removeEventListener('keydown', onKeyDown, true)
           document.removeEventListener('pointerdown', onPointerDown, true)
-          window.removeEventListener('scroll', onViewportChange, true)
-          window.removeEventListener('resize', onViewportChange)
+          window.removeEventListener('resize', onResize)
         }
       }, [hover.open, hoverMenu])
 
@@ -985,13 +992,13 @@ window.__ModuleLoader__.load({
         'aria-keyshortcuts': command?.aria,
         'aria-haspopup': 'menu',
         'aria-expanded': hover.open,
-        onMouseEnter: () => {
+        onMouseEnter: event => {
           setHovered(true)
-          hoverMenu.enter()
+          hoverMenu.enter(event)
         },
-        onMouseLeave: () => {
+        onMouseLeave: event => {
           setHovered(false)
-          hoverMenu.leave()
+          hoverMenu.leave(event)
         },
         onFocus: () => setFocused(true),
         onBlur: () => setFocused(false),
@@ -1017,8 +1024,8 @@ window.__ModuleLoader__.load({
             width: `${hover.width}px`,
             maxHeight: `${hover.maxHeight}px`,
           },
-          onMouseEnter: hoverMenu.cancelClose,
-          onMouseLeave: hoverMenu.leave,
+          onMouseEnter: event => hoverMenu.enter(event),
+          onMouseLeave: event => hoverMenu.leave(event),
         },
           rows.length === 0
             ? h('div', { className: 'dsh-sn-menu-empty' }, t('empty.noSessions'))
@@ -1053,13 +1060,13 @@ window.__ModuleLoader__.load({
 
       return h('span', {
         className: 'dsh-sn-hover',
-        onMouseEnter: () => {
+        onMouseEnter: event => {
           setHovered(true)
-          hoverMenu.enter()
+          hoverMenu.enter(event)
         },
-        onMouseLeave: () => {
+        onMouseLeave: event => {
           setHovered(false)
-          hoverMenu.leave()
+          hoverMenu.leave(event)
         },
       }, trigger, tooltip, panel)
     }
