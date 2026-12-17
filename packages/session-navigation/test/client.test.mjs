@@ -5,19 +5,27 @@ import { readFileSync } from 'node:fs'
 // 注册形状（id / factory 返回）由 scripts/smoke.mjs 覆盖；这里钉行为与样式约束。
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
-function loadPlugin() {
+function loadPlugin(options = {}) {
   let captured
   const styles = []
+  const frame = {
+    hasAttribute: name => name === 'data-sidebar-collapsed' && options.frameCollapsed === true,
+  }
   const document = {
     createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
     head: { appendChild: element => styles.push(element) },
+    querySelector: selector => (selector === '[data-shell-overlay]' && options.framePresent !== false
+      ? { parentElement: frame }
+      : null),
+  }
+  const windowObject = {
+    __ModuleLoader__: { load: definition => { captured = definition } },
+    setTimeout,
+    clearTimeout,
   }
   const React = { createElement: () => null }
   const ReactDOM = { createPortal: node => node }
-  new Function('window', 'document', source)(
-    { __ModuleLoader__: { load: definition => { captured = definition } } },
-    document,
-  )
+  new Function('window', 'document', source)(windowObject, document)
   const plugin = captured.factory(name => {
     if (name === 'react') return React
     if (name === 'react-dom') return ReactDOM
@@ -41,6 +49,7 @@ function loadPlugin() {
         return () => {}
       },
     },
+    layout: options.layout,
     effect: effect => {
       const cleanup = effect()
       disposers.push(cleanup)
@@ -108,4 +117,18 @@ test('悬浮按钮直接出最近会话菜单（不经过完整面板）', () =>
   assert.match(source, /ReactDOM\.createPortal/)
   assert.match(source, /className: 'dsh-sn-menu'/)
   assert.match(source, /role: 'menuitem'/)
+})
+
+test('刷新后侧边栏是展开的则自动收起一次', async () => {
+  let toggles = 0
+  loadPlugin({ layout: { toggleSidebar: () => { toggles += 1 } } })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(toggles, 1)
+})
+
+test('侧边栏已经是收起状态时不再 toggle', async () => {
+  let toggles = 0
+  loadPlugin({ frameCollapsed: true, layout: { toggleSidebar: () => { toggles += 1 } } })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(toggles, 0)
 })

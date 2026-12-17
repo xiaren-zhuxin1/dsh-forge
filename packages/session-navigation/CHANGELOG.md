@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Added
+
+- 页面重新打开/刷新后侧边栏默认收起：等 AppFrame 挂载完成后检查，展开状态则调用一次 `ctx.layout.toggleSidebar()`；已是收起状态则不动。常量 `COLLAPSE_SIDEBAR_ON_START` 可关闭。
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

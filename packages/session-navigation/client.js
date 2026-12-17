@@ -24,6 +24,8 @@ window.__ModuleLoader__.load({
     const HOVER_OPEN_DELAY = 120
     const HOVER_CLOSE_DELAY = 180
     const HOVER_LIMIT = 8
+    /** 页面重新打开/刷新后，是否把侧边栏收起为默认状态。 */
+    const COLLAPSE_SIDEBAR_ON_START = true
 
     const zh = {
       'button.label': '切换近期会话',
@@ -1388,6 +1390,28 @@ window.__ModuleLoader__.load({
             toggleSidebar: () => ctx.layout.toggleSidebar(),
           }),
         }, SidebarHoverPeek))
+
+        // 每次页面重新打开/刷新：如侧边栏当前是展开的，就收起为默认状态。
+        // 等 AppFrame 挂载并恢复完宽度后再判断，避免在布局 store 初始化前 toggle。
+        if (COLLAPSE_SIDEBAR_ON_START && ctx.layout !== undefined && typeof window !== 'undefined' && typeof document !== 'undefined') {
+          ctx.effect(() => {
+            let timer = null
+            let attempts = 0
+            const settle = () => {
+              const overlay = document.querySelector('[data-shell-overlay]')
+              const frame = overlay === null ? null : overlay.parentElement
+              if (frame === null) {
+                if (attempts++ < 40) timer = window.setTimeout(settle, 50)
+                return
+              }
+              if (!frame.hasAttribute('data-sidebar-collapsed')) ctx.layout.toggleSidebar()
+            }
+            timer = window.setTimeout(settle, 0)
+            return () => {
+              if (timer !== null) window.clearTimeout(timer)
+            }
+          }, 'session-navigation: collapse sidebar on start')
+        }
       },
     }
   },
