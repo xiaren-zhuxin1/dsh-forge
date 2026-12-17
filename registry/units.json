@@ -35,6 +35,14 @@
       "summary": "把浏览器标签页标题钉死在「DeeSeek Harness」，不再跟随当前会话标题变化。"
     },
     {
+      "slug": "server-resource-monitor",
+      "kind": "plugin",
+      "version": "0.1.0",
+      "status": "experimental",
+      "since": "2026-12-17",
+      "summary": "服务器资源监控页面：CPU、内存/Swap、磁盘/IO、网络（含 IP/MAC/网关/DNS）、负载与 Top 进程，带趋势、可用余量和按阈值判定。"
+    },
+    {
       "slug": "session-navigation",
       "kind": "plugin",
       "version": "0.1.0",

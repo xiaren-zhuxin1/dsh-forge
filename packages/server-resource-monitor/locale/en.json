@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Server resources",
+    "description": "A persistent Server resources page in the left sidebar: CPU (overall and per core), memory and swap, disk capacity and IO, network (IPv4/IPv6/MAC/MTU/gateway/DNS), load, and top processes, with ten-minute trends, headroom, and a Sufficient / Tight / Insufficient judgment.",
+    "detail": "docs/DETAIL.md"
+  }
+}

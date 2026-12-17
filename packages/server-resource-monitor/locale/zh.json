@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "服务器资源监控",
+    "description": "左侧边栏常驻的服务器资源监控页：CPU（整机与各核）、内存与 Swap、磁盘容量与 IO、网络（IPv4/IPv6/MAC/MTU/网关/DNS）、负载与 Top 进程，带近十分钟趋势、可用余量和「资源充足 / 偏紧 / 不足」判定。",
+    "detail": "docs/DETAIL.md"
+  }
+}

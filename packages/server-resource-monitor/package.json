@@ -1,0 +1,36 @@
+{
+  "name": "@forge/server-resource-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "服务器资源监控页面：CPU、内存/Swap、磁盘/IO、网络（含 IP/MAC/网关/DNS）、负载与 Top 进程，带趋势、可用余量和按阈值判定。",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "metrics.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

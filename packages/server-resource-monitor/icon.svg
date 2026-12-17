@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Server resource monitor">
+  <!-- A monitor with a live resource pulse. -->
+  <rect x="4.5" y="7" width="27" height="18.5" rx="2.5" fill="none" stroke="#3f9ee0" stroke-width="2"/>
+  <path d="M4.5 12.5H31.5" stroke="#3f9ee0" stroke-width="1.5"/>
+  <path d="M8.5 19.5h4.2l2.1-4.2 3.2 7.2 2.5-3h6.8" fill="none" stroke="#3f9ee0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13.5 28.5h9" stroke="#3f9ee0" stroke-width="2" stroke-linecap="round"/>
+</svg>
