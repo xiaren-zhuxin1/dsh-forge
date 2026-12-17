@@ -1,5 +1,7 @@
 # Caliper
 
+> 文档索引：[docs/INDEX.md](docs/INDEX.md)
+
 > 卡尺量公差，卡钳踩刹车。
 
 给 LLM 金融分析的结论加一道可执行的门禁。

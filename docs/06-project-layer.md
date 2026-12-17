@@ -7,6 +7,8 @@
 | --- | --- | --- |
 | `projects/caliper/` | `xiaren-zhuxin1/caliper` | `26b7b88`（2026-12-12，v0.16.2） |
 
+目录内文档入口： [projects/caliper/docs/INDEX.md](../projects/caliper/docs/INDEX.md)。
+
 ## 规则
 
 - 原样收：保留项目自己的 `pyproject.toml` / `src/` / `tests/` / `docs/` 结构，不套 01/02 的插件或 Skill 单元外形。
