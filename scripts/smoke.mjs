@@ -153,7 +153,8 @@ async function smokeClient(scope, manifest, dir) {
   }
   for (const { options, component } of registrations) {
     if (typeof options?.name !== 'string' || options.name === '') fail(scope, '插槽注册缺少 name')
-    if (typeof options?.id !== 'string' || options.id === '') fail(scope, '插槽注册缺少 id')
+    const identity = options?.id ?? options?.key
+    if (typeof identity !== 'string' || identity === '') fail(scope, '插槽注册缺少 id/key')
     if (typeof component !== 'function') fail(scope, `插槽 ${options?.name} 的组件不是函数`)
   }
 }
