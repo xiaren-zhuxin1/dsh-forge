@@ -13,12 +13,14 @@ function loadPlugin() {
     head: { appendChild: element => styles.push(element) },
   }
   const React = { createElement: () => null }
+  const ReactDOM = { createPortal: node => node }
   new Function('window', 'document', source)(
     { __ModuleLoader__: { load: definition => { captured = definition } } },
     document,
   )
   const plugin = captured.factory(name => {
     if (name === 'react') return React
+    if (name === 'react-dom') return ReactDOM
     throw new Error(`unexpected require: ${name}`)
   })
   const registrations = []
@@ -97,4 +99,13 @@ test('Host 半区不注册任何能力', async () => {
     effect: fn => fn(),
   })
   assert.equal(registered.length, 0)
+})
+
+test('悬浮按钮直接出最近会话菜单（不经过完整面板）', () => {
+  // 交互本身需要浏览器事件循环；这里钉住实现的三处关键点：悬浮延时、portal、菜单类名。
+  assert.match(source, /onMouseEnter: \(\) => \{\s*setHovered\(true\)\s*scheduleOpen\(\)/)
+  assert.match(source, /HOVER_OPEN_DELAY/)
+  assert.match(source, /ReactDOM\.createPortal/)
+  assert.match(source, /className: 'dsh-sn-menu'/)
+  assert.match(source, /role: 'menuitem'/)
 })

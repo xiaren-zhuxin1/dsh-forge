@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
   id: '@forge/session-navigation',
   factory(require) {
     const React = require('react')
+    const ReactDOM = require('react-dom')
     const h = React.createElement
 
     const NS = 'sessionNavigation'
@@ -22,6 +23,7 @@ window.__ModuleLoader__.load({
     const SEARCH_LIMIT = 20
     const HOVER_OPEN_DELAY = 120
     const HOVER_CLOSE_DELAY = 180
+    const HOVER_LIMIT = 8
 
     const zh = {
       'button.label': '切换近期会话',
@@ -49,6 +51,7 @@ window.__ModuleLoader__.load({
       'footer.open': '打开',
       'footer.close': '关闭',
       'footer.more': '还有 {n} 个会话，输入关键词搜索',
+      'menu.openAll': '打开搜索面板',
     }
 
     const en = {
@@ -77,6 +80,7 @@ window.__ModuleLoader__.load({
       'footer.open': 'Open',
       'footer.close': 'Close',
       'footer.more': '{n} more sessions — type to search',
+      'menu.openAll': 'Open search palette',
     }
 
     const CSS = `
@@ -332,6 +336,92 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary);
         font-size: 13px;
         line-height: 20px;
+        text-align: center;
+      }
+
+      /* ── 悬浮下拉：鼠标停在按钮上直接选会话 ─────────────────────── */
+      .dsh-sn-hover {
+        position: relative;
+        display: inline-flex;
+      }
+      .dsh-sn-menu {
+        position: fixed;
+        z-index: 80;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 6px;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 3%, var(--dsw-alias-bg-layer-2));
+        box-shadow: var(--dsw-elevation-prominent);
+        animation: dsh-sn-pop .12s cubic-bezier(.2, .9, .3, 1);
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+      .dsh-sn-menu-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 7px 9px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--dsw-alias-label-primary);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .dsh-sn-menu-row:hover,
+      .dsh-sn-menu-row:focus-visible {
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+        outline: none;
+      }
+      .dsh-sn-menu-row .dsh-sn-row-status {
+        margin-top: 0;
+      }
+      .dsh-sn-menu-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .dsh-sn-menu-title {
+        overflow: hidden;
+        color: var(--dsw-alias-label-primary);
+        font-size: 12.5px;
+        font-weight: 500;
+        line-height: 17px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .dsh-sn-menu-meta {
+        overflow: hidden;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 10.5px;
+        line-height: 14px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .dsh-sn-menu-foot {
+        margin-top: 3px;
+        padding: 6px 9px 4px;
+        border: 0;
+        border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 55%, transparent);
+        border-radius: 0 0 8px 8px;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        font: inherit;
+        font-size: 10.5px;
+        text-align: left;
+        cursor: pointer;
+      }
+      .dsh-sn-menu-foot:hover {
+        color: var(--dsw-alias-label-primary);
+      }
+      .dsh-sn-menu-empty {
+        padding: 18px 12px;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 12px;
         text-align: center;
       }
 
@@ -699,28 +789,195 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function RecentSessionsButton({ t, useShortcuts, openPalette }) {
+    function RecentSessionsButton({
+      t,
+      useShortcuts,
+      openPalette,
+      openSession,
+      useSessions,
+      useWorkspaces,
+      useSessionStatus,
+    }) {
       const command = useShortcuts(rows => rows.find(row => row.id === 'session.recentSwitch'))
       const [hovered, setHovered] = React.useState(false)
       const [focused, setFocused] = React.useState(false)
+      const [menu, setMenu] = React.useState(null)
+      const [now, setNow] = React.useState(() => Date.now())
+      const anchorRef = React.useRef(null)
+      const openTimer = React.useRef(null)
+      const closeTimer = React.useRef(null)
+      const list = useSessions(state => state)
+      const workspaces = useWorkspaces(state => state)
+      const statuses = useSessionStatus(state => state)
+      const currentId = React.useMemo(() => currentRowSessionId(list), [list])
+      const rows = React.useMemo(() => deriveRows({
+        list,
+        workspaces,
+        statuses,
+        query: '',
+        currentId,
+        t,
+      }).rows.slice(0, HOVER_LIMIT), [list, workspaces, statuses, currentId, t])
       const shortcut = command?.keys?.length ? command.keys.join('+') : undefined
-      return h('button', {
+
+      const clearTimers = () => {
+        window.clearTimeout(openTimer.current)
+        window.clearTimeout(closeTimer.current)
+      }
+
+      // 以按钮右下角为锚点，菜单贴边显示；窗口太窄时向内收，避免出屏。
+      const place = () => {
+        const anchor = anchorRef.current
+        if (anchor === null) return
+        const rect = anchor.getBoundingClientRect()
+        const width = Math.max(240, Math.min(340, window.innerWidth - 16))
+        const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
+        const top = rect.bottom + 6
+        setMenu({
+          top,
+          left,
+          width,
+          maxHeight: Math.max(160, window.innerHeight - top - 12),
+        })
+      }
+
+      const scheduleOpen = () => {
+        window.clearTimeout(closeTimer.current)
+        window.clearTimeout(openTimer.current)
+        openTimer.current = window.setTimeout(() => {
+          setNow(Date.now())
+          place()
+        }, HOVER_OPEN_DELAY)
+      }
+
+      const scheduleClose = () => {
+        window.clearTimeout(openTimer.current)
+        window.clearTimeout(closeTimer.current)
+        closeTimer.current = window.setTimeout(() => setMenu(null), HOVER_CLOSE_DELAY)
+      }
+
+      const cancelClose = () => window.clearTimeout(closeTimer.current)
+
+      React.useEffect(() => clearTimers, [])
+
+      React.useEffect(() => {
+        if (menu === null) return undefined
+        const onKeyDown = event => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          setMenu(null)
+        }
+        const onPointerDown = event => {
+          const anchor = anchorRef.current
+          if (anchor !== null && anchor.contains(event.target)) return
+          const panel = document.querySelector('.dsh-sn-menu')
+          if (panel !== null && panel.contains(event.target)) return
+          setMenu(null)
+        }
+        const onViewportChange = () => setMenu(null)
+        document.addEventListener('keydown', onKeyDown, true)
+        document.addEventListener('pointerdown', onPointerDown, true)
+        window.addEventListener('scroll', onViewportChange, true)
+        window.addEventListener('resize', onViewportChange)
+        return () => {
+          document.removeEventListener('keydown', onKeyDown, true)
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          window.removeEventListener('scroll', onViewportChange, true)
+          window.removeEventListener('resize', onViewportChange)
+        }
+      }, [menu])
+
+      const choose = sessionId => {
+        setMenu(null)
+        openSession(sessionId)
+      }
+
+      const trigger = h('button', {
         type: 'button',
         className: 'dsh-sn-icon-button',
         'aria-label': t('button.label'),
         'aria-keyshortcuts': command?.aria,
-        onMouseEnter: () => setHovered(true),
-        onMouseLeave: () => setHovered(false),
+        'aria-haspopup': 'menu',
+        'aria-expanded': menu !== null,
+        onMouseEnter: () => {
+          setHovered(true)
+          scheduleOpen()
+        },
+        onMouseLeave: () => {
+          setHovered(false)
+          scheduleClose()
+        },
         onFocus: () => setFocused(true),
         onBlur: () => setFocused(false),
-        onClick: openPalette,
-      },
-        h(HistoryIcon, { size: 16 }),
-        (hovered || focused) && h('span', { className: 'dsh-sn-tooltip' },
-          t('button.label'),
-          shortcut !== undefined && h('span', { className: 'dsh-sn-tooltip-keys' }, shortcut),
-        ),
+        onClick: () => {
+          setMenu(null)
+          openPalette()
+        },
+      }, h(HistoryIcon, { size: 16 }))
+
+      const tooltip = (hovered || focused) && menu === null && h('span', { className: 'dsh-sn-tooltip' },
+        t('button.label'),
+        shortcut !== undefined && h('span', { className: 'dsh-sn-tooltip-keys' }, shortcut),
       )
+
+      const panel = menu === null ? null : ReactDOM.createPortal(
+        h('div', {
+          className: 'dsh-sn-menu',
+          role: 'menu',
+          'aria-label': t('button.label'),
+          style: {
+            top: `${menu.top}px`,
+            left: `${menu.left}px`,
+            width: `${menu.width}px`,
+            maxHeight: `${menu.maxHeight}px`,
+          },
+          onMouseEnter: cancelClose,
+          onMouseLeave: scheduleClose,
+        },
+          rows.length === 0
+            ? h('div', { className: 'dsh-sn-menu-empty' }, t('empty.noSessions'))
+            : rows.map(item => h('button', {
+              key: item.row.id,
+              type: 'button',
+              role: 'menuitem',
+              className: 'dsh-sn-menu-row',
+              onClick: () => choose(item.row.id),
+            },
+              h('span', {
+                className: `dsh-sn-row-status${item.status === undefined ? '' : ` is-${item.status}`}`,
+                'aria-hidden': 'true',
+              }),
+              h('span', { className: 'dsh-sn-menu-main' },
+                h('span', { className: 'dsh-sn-menu-title' }, item.row.blank === true ? t('session.new') : item.row.displayTitle),
+                h('span', { className: 'dsh-sn-menu-meta' },
+                  [item.workspace, formatRelative(item.row.updatedAt ?? 0, now, t)].filter(Boolean).join(' · ')),
+              ),
+            )),
+          h('button', {
+            type: 'button',
+            className: 'dsh-sn-menu-foot',
+            onClick: () => {
+              setMenu(null)
+              openPalette()
+            },
+          }, t('menu.openAll')),
+        ),
+        document.body,
+      )
+
+      return h('span', {
+        className: 'dsh-sn-hover',
+        ref: anchorRef,
+        onMouseEnter: () => {
+          setHovered(true)
+          scheduleOpen()
+        },
+        onMouseLeave: () => {
+          setHovered(false)
+          scheduleClose()
+        },
+      }, trigger, tooltip, panel)
     }
 
     function RecentSessionsPalette({
@@ -1106,6 +1363,7 @@ window.__ModuleLoader__.load({
           inject: () => ({
             hooks: { shortcuts: ctx.shortcuts.catalog },
             openPalette: store.open,
+            openSession: sessionId => ctx.uiWorkspace.openSession(sessionId),
           }),
         }, RecentSessionsButton))
 
