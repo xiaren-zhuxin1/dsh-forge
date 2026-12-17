@@ -1,6 +1,6 @@
 {
   "name": "@forge/session-navigation",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "近期会话切换面板（Ctrl/Cmd+Shift+K）与侧边栏悬浮临时展开；只读浏览器内已加载的会话摘要。",
