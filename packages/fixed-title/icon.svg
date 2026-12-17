@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Fixed browser title">
+  <!-- 浏览器窗口，标题栏被钉住。 -->
+  <rect x="6" y="8" width="24" height="20" rx="2.5" fill="none" stroke="#3f9ee0" stroke-width="2"/>
+  <path d="M6 14.5 H30" stroke="#3f9ee0" stroke-width="1.6"/>
+  <circle cx="10" cy="11.2" r="1" fill="#3f9ee0"/>
+  <path d="M11 20 H19" stroke="#3f9ee0" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

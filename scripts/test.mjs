@@ -48,7 +48,8 @@ for (const slug of slugs) {
     skipped += 1
     continue
   }
-  const result = spawnSync(process.execPath, ['--test', ...files.map(file => join('test', file))], {
+  // 固定用 TAP reporter：Node 22+ 默认 spec 输出 `ℹ pass N`，解析不到计数。
+  const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files.map(file => join('test', file))], {
     cwd: dir,
     encoding: 'utf8',
     env: { ...process.env, NODE_OPTIONS: '' },

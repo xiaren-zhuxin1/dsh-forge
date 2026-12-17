@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "固定标签页标题",
+    "description": "把浏览器标签页标题钉死在「DeeSeek Harness」，不再显示当前会话标题。名字是 client.js 顶部的 FIXED_TITLE 常量；停用本插件即恢复原生「会话标题 — 产品名」的行为。",
+    "detail": "docs/DETAIL.md"
+  }
+}

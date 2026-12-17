@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Fixed browser title",
+    "description": "Pins the browser tab title to \"DeeSeek Harness\" instead of showing the open session's title. The name is the FIXED_TITLE constant at the top of client.js; disabling the plugin restores the shipped session-following title.",
+    "detail": "docs/DETAIL.md"
+  }
+}

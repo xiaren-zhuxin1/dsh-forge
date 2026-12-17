@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+### 新增
+
+- feat(fixed-title): 新单元 `fixed-title` @ 0.1.0（实验）：把浏览器标签页标题钉在 `DeeSeek Harness`，不随会话标题变化；注册 `shell.overlay` 列表槽位里的零渲染组件，`MutationObserver` 拦回后续写入。
+
+### 修复
+
+- fix(repo): 补回被 `.gitignore` 的 `lib/` 规则误伤的 `scripts/lib/registry.mjs`，`validate` / `smoke` / `test` / `release` / 脚手架恢复可运行；`.gitignore` 改为只忽略仓库根的 `/lib/`。
+- fix(tests): `scripts/test.mjs` 固定 `--test-reporter=tap`，修掉 Node 22+ 默认 spec 输出下计数恒为 `?` 的问题。
+
 ## [0.3.0] - 2026-12-16 —— 收敛
 
 ### 变更

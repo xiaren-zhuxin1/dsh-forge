@@ -25,6 +25,14 @@
       "status": "stable",
       "since": "2026-12-16",
       "summary": "在本仓库新建或修改插件/Skill 时加载的开发流程 skill。"
+    },
+    {
+      "slug": "fixed-title",
+      "kind": "plugin",
+      "version": "0.1.0",
+      "status": "experimental",
+      "since": "2026-12-17",
+      "summary": "把浏览器标签页标题钉死在「DeeSeek Harness」，不再跟随当前会话标题变化。"
     }
   ]
 }
