@@ -2,7 +2,7 @@
 
 对**所有自动化协作者**（AI agent、脚本、CI）的硬约定；人工同样适用，只是人多一层拍板权。规则细节在 `docs/`，本文件只写"不能违反什么、什么算做完"。
 
-仓库目标：长期、可叠加地维护 DSH 插件与 Skill。今天能跑不是终点，三个月后加需求还能一眼看懂、一次改对才是。
+仓库目标：长期、可叠加地维护 DSH 插件与 Skill。另设 `projects/<name>/` 项目层：完整工具项目快照，不是单元、不进 registry，规则见 `docs/06-project-layer.md`。今天能跑不是终点，三个月后加需求还能一眼看懂、一次改对才是。
 
 ## 1. 事实源（冲突时按序取值）
 
@@ -20,6 +20,7 @@
 | 任何改动 | 本文件 → [docs/03-conventions](docs/03-conventions.md) |
 | 判断追加还是新建 | [docs/05-layout-and-scaling](docs/05-layout-and-scaling.md) §1–3 |
 | 写插件 / 写 Skill | [docs/01](docs/01-plugin-anatomy.md) / [docs/02](docs/02-skill-anatomy.md)，再看目标单元的 `CHANGELOG.md`、`test/`、`DETAIL.md` |
+| 看 projects/ 项目层 | [docs/06-project-layer.md](docs/06-project-layer.md) |
 | 交付前 | [docs/04-verification](docs/04-verification.md) 的清单 |
 
 ## 3. 硬规则

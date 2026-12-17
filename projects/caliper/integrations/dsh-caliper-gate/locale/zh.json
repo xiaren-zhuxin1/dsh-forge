@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Caliper 结论门禁",
+    "description": "工具级校验 + 回合级收据：拦截未通过 caliper 的金融结论，把 AI 打回重试；支持按项目启用与 v1 handoff 兼容。",
+    "detail": "docs/DETAIL.md"
+  }
+}

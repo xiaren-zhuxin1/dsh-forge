@@ -1,0 +1,24 @@
+- insert:
+    - id: caliper-gate
+      name: '@local/dsh-caliper-gate'
+      config:
+        mode: enforce
+        activation: project
+        answerBinding: section
+        maxAttempts: 3
+        repeatLimit: 2
+        allowDegraded: false
+        trigger: financial
+        components:
+          answerGate: true
+          toolGate: true
+          prompt: true
+          audit: true
+        tool:
+          name: caliper_check
+          deferLoading: false
+          allowOutsideWorkspace: false
+        data:
+          mode: auto
+          allowPath: false
+          days: 120

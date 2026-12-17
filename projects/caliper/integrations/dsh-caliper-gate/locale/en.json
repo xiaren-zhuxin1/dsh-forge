@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Caliper conclusion gate",
+    "description": "Tool-level verification plus an answer-bound turn-stopping receipt: blocks financial conclusions that fail caliper and steers the model to retry; supports project activation and v1 handoff compatibility.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "verdict_path": ".caliper/verdict.json",
+  "data_path": ".caliper/data.json",
+  "registry": "cn_equity",
+  "answer_path": ".caliper/final_answer.md"
+}

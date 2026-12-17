@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"C:\\Users\\fore\\AppData\\Local\\Programs\\Python\\Python314\\python.exe\" \"C:\\Users\\fore\\WorkBuddy\\2026-12-03-21-29-18\\caliper\\integrations\\workbuddy-stop-hook\\stop_hook.py\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

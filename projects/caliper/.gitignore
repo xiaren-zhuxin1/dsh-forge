@@ -1,0 +1,44 @@
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Secrets
+.env
+.env.local
+*.key
+
+# Data / artifacts
+*.jsonl
+!tests/fixtures/**/*.jsonl
+reports/
+audit_logs/
+eval_report.md
+# 评测与真实调用的产物，不进版本库
+examples/_eval_runs/
+examples/_live_raw.json
+examples/_bad.json
+
+# Caliper 运行时状态 / 渲染产物
+.caliper/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+integrations/dsh-caliper-gate/data

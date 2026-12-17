@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.1",
+  "symbol": "sh603738",
+  "asof": "2026-12-02",
+  "direction": "bullish",
+  "confidence": 0.55,
+  "horizon": "5个交易日",
+  "claims": [
+    {
+      "statement": "主力资金近三日合计净流入 2.5 亿元",
+      "assertion": {
+        "op": "gt",
+        "lhs": {
+          "fn": "sum",
+          "field": "net_inflow_main",
+          "window": 3,
+          "denominator": null,
+          "asof": null
+        },
+        "rhs": 0.0,
+        "rhs_high": null,
+        "unit": "CNY"
+      },
+      "evidence": [
+        {
+          "kind": "numeric",
+          "source": "capital_flow",
+          "field": "net_inflow_main",
+          "asof": "2026-12-02",
+          "value": 200000000.0,
+          "doc_id": null,
+          "span": null,
+          "quote": null
+        }
+      ],
+      "supports": "direction",
+      "rule_id": "capital_flow_v1"
+    },
+    {
+      "statement": "收盘价 10.6 元，站上 20 日均线 10.2 元",
+      "assertion": {
+        "op": "gt",
+        "lhs": {
+          "fn": "last",
+          "field": "close",
+          "window": null,
+          "denominator": null,
+          "asof": null
+        },
+        "rhs": {
+          "fn": "last",
+          "field": "ma20",
+          "window": null,
+          "denominator": null,
+          "asof": null
+        },
+        "rhs_high": null,
+        "unit": "CNY"
+      },
+      "evidence": [
+        {
+          "kind": "numeric",
+          "source": "quote",
+          "field": "close",
+          "asof": "2026-12-02",
+          "value": 10.6,
+          "doc_id": null,
+          "span": null,
+          "quote": null
+        }
+      ],
+      "supports": "direction",
+      "rule_id": "ma_trend_v1"
+    }
+  ],
+  "invalidation": "若主力资金转为净流出超过 2 亿元，本判断失效",
+  "data_gaps": [],
+  "methodology": ["capital_flow_v1", "ma_trend_v1"]
+}

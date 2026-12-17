@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Caliper verdict check">
+  <title>Caliper verdict check</title>
+  <rect x="8" y="10" width="34" height="44" rx="4" fill="none" stroke="#1f6feb" stroke-width="4"/>
+  <path d="M15 24h14M15 32h14M15 40h8" stroke="#57606a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M38 40l8 8 14-16" fill="none" stroke="#2da44e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

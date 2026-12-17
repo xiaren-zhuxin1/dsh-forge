@@ -6,6 +6,7 @@
 
 ### 新增
 
+- feat(projects): 并入 `caliper` 整仓快照到 `projects/caliper/`（`xiaren-zhuxin1/caliper` @ `26b7b88`，v0.16.2，159 文件）；新增 `docs/06-project-layer.md` 说明项目层边界。
 - feat(fixed-title): 新单元 `fixed-title` @ 0.1.0（实验）：把浏览器标签页标题钉在 `DeeSeek Harness`，不随会话标题变化；注册 `shell.overlay` 列表槽位里的零渲染组件，`MutationObserver` 拦回后续写入。
 
 ### 修复

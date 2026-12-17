@@ -3,7 +3,7 @@
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen.svg)](package.json)
 
-> DSH 插件与 Skill 的长期工位：一个仓库根管理多个**独立单元**，人和 AI 按同一套规则增删改。
+> DSH 插件与 Skill 的长期工位：一个仓库根管理多个**独立单元**，人和 AI 按同一套规则增删改。另设 `projects/` 项目层放完整工具项目快照。
 
 三条原则：
 
@@ -20,6 +20,7 @@ CONTRIBUTING.md          人工流程：分支、提交、PR、评审、并发
 registry/units.json      单元登记表：清单 / 版本 / 状态 —— 唯一索引
 packages/<slug>/         插件单元：manifest + patch + 入口（+ client.js / test/ / CHANGELOG）
 skills/<slug>/           Skill 单元：SKILL.md + CHANGELOG + references/ scripts/ assets/
+projects/<name>/         完整工具项目快照（非 DSH 单元，不进 registry）：caliper
 templates/               脚手架模板（plugin-host / plugin-ui / skill / ci）
 scripts/                 validate · smoke · test · sync-index · release · new-* · install-skill
 docs/                    01 插件 · 02 Skill · 03 约定与版本 · 04 验证 · 05 生长 · INDEX（生成）
@@ -128,6 +129,7 @@ git push && git push --tags
 | [docs/03-conventions.md](docs/03-conventions.md) | 所有人 | 命名、依赖、文案、版本与发布、生成物、测试、提交 |
 | [docs/04-verification.md](docs/04-verification.md) | 交付前 | 四道关、取证方式、回滚、交付清单 |
 | [docs/05-layout-and-scaling.md](docs/05-layout-and-scaling.md) | 要加需求的人 | 三层模型、追加 vs 新建、拆分与归档、根目录上限 |
+| [docs/06-project-layer.md](docs/06-project-layer.md) | 看项目层的人 | `projects/` 完整工具项目快照的边界与规则 |
 | [docs/INDEX.md](docs/INDEX.md) | 查清单 | 生成的单元索引 |
 
 ## 设计取舍

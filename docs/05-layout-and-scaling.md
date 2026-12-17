@@ -66,7 +66,9 @@ Skill：`SKILL.md` · `CHANGELOG.md` · `references/` · `scripts/` · `assets/`
 
 ## 6. 根目录容量
 
-根目录只允许：`AGENTS.md README.md CONTRIBUTING.md CHANGELOG.md LICENSE docs/ registry/ scripts/ templates/ packages/ skills/ .github/`。
+根目录只允许：`AGENTS.md README.md CONTRIBUTING.md CHANGELOG.md LICENSE docs/ registry/ scripts/ templates/ packages/ skills/ projects/ .github/`。
+
+`projects/<name>/` 是**项目层**：完整上游工具项目快照（如 `projects/caliper/`），不是 DSH 单元，不进 `registry/units.json`，不走 `release.mjs`。规则见 [06-project-layer.md](06-project-layer.md)。
 
 - 不放 `src/`、`lib/`、`utils/`；`scripts/` 只放仓库工具，不放某个单元的运行时代码。
 - 新增根级文档要同时更新 README 的文档地图。

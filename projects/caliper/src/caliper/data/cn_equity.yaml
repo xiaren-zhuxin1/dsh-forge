@@ -1,0 +1,844 @@
+# Caliper 字段口径表 · A 股
+#
+# 这张表是 F2（口径错配）的唯一防线。每个字段必须回答四个问题：
+#   freq          多久一期 —— 决定它能不能支撑某个判断周期
+#   accumulation  时点值 / 年内累计 / 单期 —— A 股财报全是"年初至今累计"
+#   adjust        是否复权 —— 跨除权日比较不复权价会失真
+#   unit + scale  标准单位是什么、表里怎么存 —— 万元 vs 亿元是最高频错误
+#
+# scale 的语义：表中数值 × scale = 标准单位下的数值。
+
+meta:
+  name: cn_equity
+  version: "0.1"
+  market: A 股
+  base_currency: CNY
+  base_share_unit: share
+  default_price_adjust: qfq
+  notes: |
+    默认假设数据源已按前复权（qfq）提供价格。若你的行情表是不复权价，
+    改对应字段的 adjust 为 none，并注意跨除权日的涨跌幅需要用 pre_close 而非前一日 close。
+    各数据商的资金流分档口径不同（按单笔成交金额划分超大/大/中/小单），
+    跨源不可比，同一份结论里不要混用两个来源的资金流字段。
+
+fields:
+  # ---------------------------------------------------------------- 行情
+  - key: close
+    name_zh: 收盘价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    sign_convention: positive_only
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [收盘价, close_price, adj_close, price]
+    notes: 前复权。若数据源为不复权，改 adjust=none。
+
+  - key: open
+    name_zh: 开盘价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [开盘价, open_price]
+
+  - key: high
+    name_zh: 最高价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [最高价, high_price]
+
+  - key: low
+    name_zh: 最低价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [最低价, low_price]
+
+  - key: pre_close
+    name_zh: 前收盘价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [前收盘, prev_close]
+    notes: |
+      交易所口径的前收盘，已按除权除息调整。除权日它与"上一交易日的 close"不相等，
+      计算涨跌幅必须用 pre_close，不能用前一日 close，否则除权日会算出假跌幅。
+
+  - key: vwap
+    name_zh: 成交均价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [均价, avg_price]
+    notes: 通常等于 amount / volume。
+
+  - key: pct_chg
+    name_zh: 涨跌幅
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 30
+    aliases: [涨跌幅, change_pct, pct_change]
+    notes: 表里以 3.5 表示 3.5%，标准单位是 0.035。已按除权调整，不要自己用 close/pre_close 重算。
+
+  - key: adj_factor
+    name_zh: 复权因子
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: ratio
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [复权因子, adjust_factor]
+    notes: 因子发生跳变的那一天就是除权除息日。
+
+  - key: trade_status
+    name_zh: 交易状态
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: code
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [交易状态, is_trading, suspension]
+    notes: 1=正常交易，0=停牌。停牌日 volume=0 且价格不更新，任何基于成交量的断言都应先排除。
+
+  # ---------------------------------------------------------------- 成交
+  - key: volume
+    name_zh: 成交量
+    category: volume
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: share
+    scale: 1.0
+    sign_convention: positive_only
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [成交量, vol, trading_volume]
+    notes: 标准单位是股。若数据源以"手"存储，scale 必须改为 100。这里默认已是股。
+
+  - key: amount
+    name_zh: 成交额
+    category: volume
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    sign_convention: positive_only
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [成交额, turnover_value, trading_amount]
+    notes: 标准单位是元。若数据源以万元存储，scale 改为 1e4；以亿元存储改为 1e8。
+
+  - key: turnover_rate
+    name_zh: 换手率
+    category: volume
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [换手率, turnover]
+    notes: 多数数据商给的是自由流通股换手，与总股本换手不同，跨源比较前须确认。
+
+  # ---------------------------------------------------------------- 技术指标
+  - key: ma5
+    name_zh: 5 日均价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [MA5, ma_5]
+
+  - key: ma10
+    name_zh: 10 日均价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [MA10, ma_10]
+
+  - key: ma20
+    name_zh: 20 日均价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [MA20, ma_20]
+
+  - key: ma60
+    name_zh: 60 日均价
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [MA60, ma_60]
+
+  - key: vol_ma5
+    name_zh: 5 日均量
+    category: volume
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: share
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [VOL_MA5, volume_ma5]
+
+  - key: atr14
+    name_zh: 14 日真实波幅
+    category: price
+    freq: daily
+    accumulation: point
+    adjust: qfq
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [ATR14, atr]
+
+  # ---------------------------------------------------------------- 资金流
+  - key: net_inflow_main
+    name_zh: 主力净流入
+    category: flow
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 10
+    aliases: [主力净流入, main_net_inflow, net_mf_amount]
+    notes: |
+      净额，可正可负。各数据商按单笔成交金额分档，"主力"的定义不同，跨源不可比。
+      若数据源以万元存储，scale 改为 1e4。
+
+  - key: net_inflow_super
+    name_zh: 超大单净流入
+    category: flow
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 10
+    aliases: [超大单净流入, super_net_inflow]
+
+  - key: net_inflow_large
+    name_zh: 大单净流入
+    category: flow
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 10
+    aliases: [大单净流入, large_net_inflow]
+
+  - key: net_inflow_medium
+    name_zh: 中单净流入
+    category: flow
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 10
+    aliases: [中单净流入, medium_net_inflow]
+
+  - key: net_inflow_small
+    name_zh: 小单净流入
+    category: flow
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 10
+    aliases: [小单净流入, small_net_inflow]
+
+  - key: northbound_net
+    name_zh: 北向资金净买入
+    category: flow
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 10
+    aliases: [北向净买入, hk_net_buy, north_net]
+    notes: |
+      披露口径多次调整（实时额度、每日额度使用、个股十大成交股），
+      不同时期的数据不可直接连成时间序列。引用前须核实数据源的具体口径与时点。
+
+  # ---------------------------------------------------------------- 估值
+  - key: pe_ttm
+    name_zh: 市盈率 TTM
+    category: valuation
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: times
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 30
+    aliases: [市盈率, PE, pe, pe_ratio]
+    notes: 亏损公司 PE 为负。负数之间比大小无意义，也不能参与分位数计算，须先剔除。
+
+  - key: pb
+    name_zh: 市净率
+    category: valuation
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: times
+    scale: 1.0
+    sign_convention: signed
+    can_be_negative: true
+    max_lookback_days: 30
+    aliases: [市净率, pb_ratio]
+
+  - key: ps_ttm
+    name_zh: 市销率 TTM
+    category: valuation
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: times
+    scale: 1.0
+    can_be_negative: true
+    max_lookback_days: 30
+    aliases: [市销率, ps]
+
+  - key: dv_ratio
+    name_zh: 股息率
+    category: valuation
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [股息率, dividend_yield]
+
+  - key: total_mv
+    name_zh: 总市值
+    category: valuation
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [总市值, market_cap]
+    notes: 标准单位是元。以亿元存储则 scale=1e8。
+
+  - key: circ_mv
+    name_zh: 流通市值
+    category: valuation
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [流通市值, float_market_cap]
+
+  - key: pe_percentile_5y
+    name_zh: PE 五年分位
+    category: valuation
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [PE分位, pe_pct_5y]
+    notes: 分位计算须剔除负 PE，否则结果失真。
+
+  # ---------------------------------------------------------------- 财务（全部为年内累计）
+  - key: revenue
+    name_zh: 营业收入
+    category: financial
+    freq: quarter
+    accumulation: cumulative
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 120
+    aliases: [营业收入, total_revenue, revenue_total, sales]
+    notes: |
+      A 股财报为年初至今累计：一季报=1-3 月，中报=1-6 月，三季报=1-9 月，年报=1-12 月。
+      直接拿三季报当"单季营收"是最高频的口径错误。
+      计算单季值需：Q3单季 = 三季报累计 - 中报累计。
+
+  - key: revenue_yoy
+    name_zh: 营业收入同比
+    category: financial
+    freq: quarter
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [营收同比, revenue_growth]
+    notes: 同比本身是比率，标记为 point；但要确认数据商是"累计同比"还是"单季同比"。
+
+  - key: net_profit
+    name_zh: 归母净利润
+    category: financial
+    freq: quarter
+    accumulation: cumulative
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [净利润, 归母净利润, net_profit_parent, np]
+    notes: 年内累计口径，同 revenue。注意是"归母"还是"含少数股东损益"。
+
+  - key: net_profit_yoy
+    name_zh: 净利润同比
+    category: financial
+    freq: quarter
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [净利同比, net_profit_growth]
+    notes: 基期为负时同比无意义（负负得正会得出"高增长"），须先判断基期符号。
+
+  - key: net_profit_deducted
+    name_zh: 扣非净利润
+    category: financial
+    freq: quarter
+    accumulation: cumulative
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [扣非净利润, deducted_net_profit]
+    notes: 剔除政府补助、资产处置等非经常性损益后的口径。
+
+  - key: gross_margin
+    name_zh: 毛利率
+    category: financial
+    freq: quarter
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [毛利率, gross_profit_margin]
+    notes: 数据商可能给累计毛利率或单季毛利率，跨期比较前须确认口径一致。
+
+  - key: net_margin
+    name_zh: 净利率
+    category: financial
+    freq: quarter
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [净利率, net_profit_margin]
+
+  - key: roe
+    name_zh: 净资产收益率
+    category: financial
+    freq: quarter
+    accumulation: cumulative
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [ROE, roe_ttm]
+    notes: 年内累计口径。有摊薄/加权两种算法，跨源比较前须确认。
+
+  - key: operating_cash_flow
+    name_zh: 经营活动现金流净额
+    category: financial
+    freq: quarter
+    accumulation: cumulative
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [经营现金流, ocf, cfo]
+    notes: 累计算法可用"三季报累计 - 中报累计"还原单季。
+
+  - key: debt_ratio
+    name_zh: 资产负债率
+    category: financial
+    freq: quarter
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: false
+    max_lookback_days: 120
+    aliases: [资产负债率, liability_ratio]
+
+  - key: eps
+    name_zh: 每股收益
+    category: financial
+    freq: quarter
+    accumulation: cumulative
+    adjust: none
+    unit: CNY
+    scale: 1.0
+    can_be_negative: true
+    max_lookback_days: 120
+    aliases: [每股收益, earnings_per_share]
+    notes: 有基本/稀释两种，且会在送转后追溯调整，跨期比较需用同一口径。
+
+  - key: report_period
+    name_zh: 报告期
+    category: financial
+    freq: quarter
+    accumulation: point
+    adjust: none
+    unit: code
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 400
+    aliases: [报告期, report_date]
+    notes: 形如 20260930。用于判断累计口径覆盖了几个月。
+
+  # ---------------------------------------------------------------- 指数与行业
+  - key: index_close
+    name_zh: 指数点位
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数点位, index_level]
+
+  - key: index_pct_chg
+    name_zh: 指数涨跌幅
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: true
+    max_lookback_days: 30
+    aliases: [指数涨跌幅, index_change_pct]
+
+  # 指数与个股是两套口径：点位用 point，不能用 close（CNY）。
+  # 拿 ma20（CNY）撑指数结论会被 F103 判单位不符 —— 这些字段就是为了让那条规则
+  # 真的可执行，而不是只写在提示词里。
+  - key: index_open
+    name_zh: 指数开盘点位
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数开盘, index_open_level]
+
+  - key: index_high
+    name_zh: 指数最高点位
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数最高, index_high_level]
+
+  - key: index_low
+    name_zh: 指数最低点位
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数最低, index_low_level]
+
+  - key: index_ma5
+    name_zh: 指数 5 日均线
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数5日均线, index_ma_5]
+
+  - key: index_ma10
+    name_zh: 指数 10 日均线
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数10日均线, index_ma_10]
+
+  - key: index_ma20
+    name_zh: 指数 20 日均线
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数20日均线, index_ma_20]
+
+  - key: index_ma60
+    name_zh: 指数 60 日均线
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: point
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数60日均线, index_ma_60]
+
+  - key: index_vol_ma5
+    name_zh: 指数 5 日均量
+    category: index
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: share
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [指数5日均量, index_volume_ma_5]
+
+  - key: industry_pct_chg
+    name_zh: 所属行业涨跌幅
+    category: industry
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: percent
+    scale: 0.01
+    can_be_negative: true
+    max_lookback_days: 30
+    aliases: [行业涨跌幅, industry_return]
+
+  - key: industry_rank
+    name_zh: 行业涨幅排名
+    category: industry
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: rank
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [行业排名, industry_rank_pct]
+    notes: 1 = 最强。排名是序数，不能直接做加减运算或求均值。
+
+  # ---------------------------------------------------------------- 文本
+  - key: announcement_text
+    name_zh: 公告原文
+    category: event
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: text
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [公告, announcement, notice]
+
+  - key: research_report_text
+    name_zh: 研报摘要
+    category: event
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: text
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [研报, research_report]
+
+  - key: news_text
+    name_zh: 新闻正文
+    category: event
+    freq: daily
+    accumulation: point
+    adjust: none
+    unit: text
+    scale: 1.0
+    can_be_negative: false
+    max_lookback_days: 30
+    aliases: [新闻, news]
+
+# ------------------------------------------------------------------ 方法论
+# Claim.rule_id 与 Verdict.methodology 只能引用这里注册过的 id。
+# 模型编一个不存在的方法名（"动量衰减模型v2"）会被 C004 直接抓出来。
+rules:
+  - id: index_trend_v1
+    name_zh: 指数均线趋势
+    version: "1.0"
+    inputs: [index_close, index_ma20, index_ma60]
+    horizon_days: 5
+    max_lookback_days: 30
+    description: 指数收盘站上 20 日线，且 20 日线在 60 日线上方，视为中期趋势向上。
+
+  - id: index_volume_v1
+    name_zh: 指数量能
+    version: "1.0"
+    inputs: [index_close, index_vol_ma5, volume]
+    horizon_days: 5
+    max_lookback_days: 30
+    description: 放量突破近期高点视为有效突破；缩量突破需降权。
+
+  - id: ma_trend_v1
+    name_zh: 均线趋势
+    version: "1.0"
+    inputs: [close, ma20, ma60]
+    horizon_days: 5
+    max_lookback_days: 30
+    description: 收盘价站上 20 日线，且 20 日线在 60 日线上方，视为中期趋势向上。
+
+  - id: capital_flow_v1
+    name_zh: 主力资金流
+    version: "1.0"
+    inputs: [net_inflow_main]
+    horizon_days: 3
+    max_lookback_days: 10
+    description: 主力资金连续或多日合计净流入视为资金面正向。
+
+  - id: volume_breakout_v1
+    name_zh: 量价突破
+    version: "1.0"
+    inputs: [close, volume, vol_ma5, high]
+    horizon_days: 5
+    max_lookback_days: 30
+    description: 放量突破近期高点视为有效突破；缩量突破需降权。
+
+  - id: valuation_percentile_v1
+    name_zh: 估值分位
+    version: "1.0"
+    inputs: [pe_ttm, pe_percentile_5y]
+    horizon_days: 60
+    max_lookback_days: 30
+    description: PE 处于五年 30% 分位以下视为低估区间。负 PE 不参与分位计算。
+
+  - id: earnings_growth_v1
+    name_zh: 业绩增长
+    version: "1.0"
+    inputs: [revenue, revenue_yoy, net_profit, net_profit_yoy]
+    horizon_days: 60
+    max_lookback_days: 120
+    description: 营收与归母净利累计同比同时为正视为业绩正向。基期为负时同比不适用。
+
+  - id: northbound_flow_v1
+    name_zh: 北向资金
+    version: "1.0"
+    inputs: [northbound_net]
+    horizon_days: 5
+    max_lookback_days: 10
+    description: 北向资金净买入视为外资情绪正向。披露口径多次变更，跨期不可直接比较。
