@@ -791,8 +791,129 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * 悬浮菜单的跨渲染状态机。
+     *
+     * 会话流式输出时，会话头部会高频重渲染，按钮组件可能被重建；如果开关状态、
+     * 延时器留在组件内，就会「刚打开又被下一次重建取消」，表现为闪烁。
+     * 所以把 open/位置/延时器放到插件级 controller 里，组件只负责订阅和转发指针事件。
+     * 关闭判断用坐标 + elementFromPoint，不依赖某个具体 DOM 节点是否还是同一个。
+     */
+    function createHoverMenuController() {
+      let snapshot = { open: false, top: 0, left: 0, width: 0, maxHeight: 0 }
+      const listeners = new Set()
+      let openTimer = null
+      let closeTimer = null
+      let pointer = null
+      let tracking = false
+
+      const emit = () => {
+        for (const listener of listeners) listener()
+      }
+      const set = next => {
+        snapshot = next
+        emit()
+      }
+
+      const pointerInside = () => {
+        if (pointer === null || typeof document.elementFromPoint !== 'function') return false
+        const element = document.elementFromPoint(pointer.x, pointer.y)
+        if (element === null) return false
+        return element.closest('.dsh-sn-hover') !== null || element.closest('.dsh-sn-menu') !== null
+      }
+
+      const cancelClose = () => {
+        if (closeTimer !== null) {
+          window.clearTimeout(closeTimer)
+          closeTimer = null
+        }
+      }
+
+      const close = () => {
+        if (openTimer !== null) {
+          window.clearTimeout(openTimer)
+          openTimer = null
+        }
+        cancelClose()
+        if (tracking) {
+          document.removeEventListener('pointermove', onPointerMove, true)
+          tracking = false
+        }
+        pointer = null
+        if (snapshot.open) set({ ...snapshot, open: false })
+      }
+
+      const scheduleClose = () => {
+        cancelClose()
+        closeTimer = window.setTimeout(() => {
+          closeTimer = null
+          if (pointerInside()) return
+          close()
+        }, HOVER_CLOSE_DELAY)
+      }
+
+      const onPointerMove = event => {
+        pointer = { x: event.clientX, y: event.clientY }
+        if (!snapshot.open) return
+        if (pointerInside()) cancelClose()
+        else scheduleClose()
+      }
+
+      const place = () => {
+        const anchor = document.querySelector('.dsh-sn-hover')
+        if (anchor === null) return false
+        const rect = anchor.getBoundingClientRect()
+        const width = Math.max(240, Math.min(340, window.innerWidth - 16))
+        const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
+        const top = rect.bottom + 6
+        set({
+          open: true,
+          top,
+          left,
+          width,
+          maxHeight: Math.max(160, window.innerHeight - top - 12),
+        })
+        return true
+      }
+
+      const enter = () => {
+        cancelClose()
+        if (snapshot.open || openTimer !== null) return
+        openTimer = window.setTimeout(() => {
+          openTimer = null
+          if (!place()) return
+          if (!tracking) {
+            document.addEventListener('pointermove', onPointerMove, true)
+            tracking = true
+          }
+        }, HOVER_OPEN_DELAY)
+      }
+
+      const leave = () => {
+        if (openTimer !== null) {
+          window.clearTimeout(openTimer)
+          openTimer = null
+        }
+        if (snapshot.open) scheduleClose()
+      }
+
+      return {
+        getSnapshot: () => snapshot,
+        subscribe: listener => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        enter,
+        leave,
+        cancelClose,
+        close,
+        dispose: close,
+      }
+    }
+
     function RecentSessionsButton({
       t,
+      hoverMenu,
       useShortcuts,
       openPalette,
       openSession,
@@ -801,13 +922,10 @@ window.__ModuleLoader__.load({
       useSessionStatus,
     }) {
       const command = useShortcuts(rows => rows.find(row => row.id === 'session.recentSwitch'))
+      const hover = React.useSyncExternalStore(hoverMenu.subscribe, hoverMenu.getSnapshot, hoverMenu.getSnapshot)
       const [hovered, setHovered] = React.useState(false)
       const [focused, setFocused] = React.useState(false)
-      const [menu, setMenu] = React.useState(null)
       const [now, setNow] = React.useState(() => Date.now())
-      const anchorRef = React.useRef(null)
-      const openTimer = React.useRef(null)
-      const closeTimer = React.useRef(null)
       const list = useSessions(state => state)
       const workspaces = useWorkspaces(state => state)
       const statuses = useSessionStatus(state => state)
@@ -822,62 +940,27 @@ window.__ModuleLoader__.load({
       }).rows.slice(0, HOVER_LIMIT), [list, workspaces, statuses, currentId, t])
       const shortcut = command?.keys?.length ? command.keys.join('+') : undefined
 
-      const clearTimers = () => {
-        window.clearTimeout(openTimer.current)
-        window.clearTimeout(closeTimer.current)
-      }
-
-      // 以按钮右下角为锚点，菜单贴边显示；窗口太窄时向内收，避免出屏。
-      const place = () => {
-        const anchor = anchorRef.current
-        if (anchor === null) return
-        const rect = anchor.getBoundingClientRect()
-        const width = Math.max(240, Math.min(340, window.innerWidth - 16))
-        const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
-        const top = rect.bottom + 6
-        setMenu({
-          top,
-          left,
-          width,
-          maxHeight: Math.max(160, window.innerHeight - top - 12),
-        })
-      }
-
-      const scheduleOpen = () => {
-        window.clearTimeout(closeTimer.current)
-        window.clearTimeout(openTimer.current)
-        openTimer.current = window.setTimeout(() => {
-          setNow(Date.now())
-          place()
-        }, HOVER_OPEN_DELAY)
-      }
-
-      const scheduleClose = () => {
-        window.clearTimeout(openTimer.current)
-        window.clearTimeout(closeTimer.current)
-        closeTimer.current = window.setTimeout(() => setMenu(null), HOVER_CLOSE_DELAY)
-      }
-
-      const cancelClose = () => window.clearTimeout(closeTimer.current)
-
-      React.useEffect(() => clearTimers, [])
+      React.useEffect(() => {
+        if (!hover.open) return undefined
+        setNow(Date.now())
+        const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+        return () => window.clearInterval(timer)
+      }, [hover.open])
 
       React.useEffect(() => {
-        if (menu === null) return undefined
+        if (!hover.open) return undefined
         const onKeyDown = event => {
           if (event.key !== 'Escape') return
           event.preventDefault()
           event.stopPropagation()
-          setMenu(null)
+          hoverMenu.close()
         }
         const onPointerDown = event => {
-          const anchor = anchorRef.current
-          if (anchor !== null && anchor.contains(event.target)) return
-          const panel = document.querySelector('.dsh-sn-menu')
-          if (panel !== null && panel.contains(event.target)) return
-          setMenu(null)
+          const target = event.target
+          if (target instanceof Element && (target.closest('.dsh-sn-hover') !== null || target.closest('.dsh-sn-menu') !== null)) return
+          hoverMenu.close()
         }
-        const onViewportChange = () => setMenu(null)
+        const onViewportChange = () => hoverMenu.close()
         document.addEventListener('keydown', onKeyDown, true)
         document.addEventListener('pointerdown', onPointerDown, true)
         window.addEventListener('scroll', onViewportChange, true)
@@ -888,10 +971,10 @@ window.__ModuleLoader__.load({
           window.removeEventListener('scroll', onViewportChange, true)
           window.removeEventListener('resize', onViewportChange)
         }
-      }, [menu])
+      }, [hover.open, hoverMenu])
 
       const choose = sessionId => {
-        setMenu(null)
+        hoverMenu.close()
         openSession(sessionId)
       }
 
@@ -901,41 +984,41 @@ window.__ModuleLoader__.load({
         'aria-label': t('button.label'),
         'aria-keyshortcuts': command?.aria,
         'aria-haspopup': 'menu',
-        'aria-expanded': menu !== null,
+        'aria-expanded': hover.open,
         onMouseEnter: () => {
           setHovered(true)
-          scheduleOpen()
+          hoverMenu.enter()
         },
         onMouseLeave: () => {
           setHovered(false)
-          scheduleClose()
+          hoverMenu.leave()
         },
         onFocus: () => setFocused(true),
         onBlur: () => setFocused(false),
         onClick: () => {
-          setMenu(null)
+          hoverMenu.close()
           openPalette()
         },
       }, h(HistoryIcon, { size: 16 }))
 
-      const tooltip = (hovered || focused) && menu === null && h('span', { className: 'dsh-sn-tooltip' },
+      const tooltip = (hovered || focused) && !hover.open && h('span', { className: 'dsh-sn-tooltip' },
         t('button.label'),
         shortcut !== undefined && h('span', { className: 'dsh-sn-tooltip-keys' }, shortcut),
       )
 
-      const panel = menu === null ? null : ReactDOM.createPortal(
+      const panel = !hover.open ? null : ReactDOM.createPortal(
         h('div', {
           className: 'dsh-sn-menu',
           role: 'menu',
           'aria-label': t('button.label'),
           style: {
-            top: `${menu.top}px`,
-            left: `${menu.left}px`,
-            width: `${menu.width}px`,
-            maxHeight: `${menu.maxHeight}px`,
+            top: `${hover.top}px`,
+            left: `${hover.left}px`,
+            width: `${hover.width}px`,
+            maxHeight: `${hover.maxHeight}px`,
           },
-          onMouseEnter: cancelClose,
-          onMouseLeave: scheduleClose,
+          onMouseEnter: hoverMenu.cancelClose,
+          onMouseLeave: hoverMenu.leave,
         },
           rows.length === 0
             ? h('div', { className: 'dsh-sn-menu-empty' }, t('empty.noSessions'))
@@ -960,7 +1043,7 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'dsh-sn-menu-foot',
             onClick: () => {
-              setMenu(null)
+              hoverMenu.close()
               openPalette()
             },
           }, t('menu.openAll')),
@@ -970,14 +1053,13 @@ window.__ModuleLoader__.load({
 
       return h('span', {
         className: 'dsh-sn-hover',
-        ref: anchorRef,
         onMouseEnter: () => {
           setHovered(true)
-          scheduleOpen()
+          hoverMenu.enter()
         },
         onMouseLeave: () => {
           setHovered(false)
-          scheduleClose()
+          hoverMenu.leave()
         },
       }, trigger, tooltip, panel)
     }
@@ -1320,6 +1402,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'shortcuts', 'layout', 'uiWorkspace'],
       apply(ctx) {
         const store = createPaletteStore()
+        const hoverMenu = createHoverMenuController()
         // 冒烟/无界面环境可能只有 slots：缺服务时降级为原样返回 key，不阻断挂载。
         const locale = ctx.locale
         const t = locale !== undefined && typeof locale.bind === 'function'
@@ -1339,6 +1422,8 @@ window.__ModuleLoader__.load({
             return () => style.remove()
           }, 'session-navigation: styles')
         }
+
+        ctx.effect(() => () => hoverMenu.dispose(), 'session-navigation: hover menu')
 
         if (ctx.shortcuts !== undefined && typeof ctx.shortcuts.register === 'function') ctx.effect(() => ctx.shortcuts.register({
           id: 'session.recentSwitch',
@@ -1364,6 +1449,7 @@ window.__ModuleLoader__.load({
           locale: NS,
           inject: () => ({
             hooks: { shortcuts: ctx.shortcuts.catalog },
+            hoverMenu,
             openPalette: store.open,
             openSession: sessionId => ctx.uiWorkspace.openSession(sessionId),
           }),

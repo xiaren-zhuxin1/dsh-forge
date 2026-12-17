@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 
 // 注册形状（id / factory 返回）由 scripts/smoke.mjs 覆盖；这里钉行为与样式约束。
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const HOVER_OPEN_WAIT = 160
 
 function loadPlugin(options = {}) {
   let captured
@@ -11,17 +12,29 @@ function loadPlugin(options = {}) {
   const frame = {
     hasAttribute: name => name === 'data-sidebar-collapsed' && options.frameCollapsed === true,
   }
+  const anchor = { getBoundingClientRect: () => ({ right: 320, bottom: 48 }) }
   const document = {
     createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
     head: { appendChild: element => styles.push(element) },
-    querySelector: selector => (selector === '[data-shell-overlay]' && options.framePresent !== false
-      ? { parentElement: frame }
-      : null),
+    querySelector: selector => {
+      if (selector === '[data-shell-overlay]') return options.framePresent === false ? null : { parentElement: frame }
+      if (selector === '.dsh-sn-hover') return anchor
+      return null
+    },
+    elementFromPoint: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
   }
   const windowObject = {
     __ModuleLoader__: { load: definition => { captured = definition } },
     setTimeout,
     clearTimeout,
+    setInterval,
+    clearInterval,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    innerWidth: 1280,
+    innerHeight: 800,
   }
   const React = { createElement: () => null }
   const ReactDOM = { createPortal: node => node }
@@ -111,9 +124,10 @@ test('Host 半区不注册任何能力', async () => {
 })
 
 test('悬浮按钮直接出最近会话菜单（不经过完整面板）', () => {
-  // 交互本身需要浏览器事件循环；这里钉住实现的三处关键点：悬浮延时、portal、菜单类名。
-  assert.match(source, /onMouseEnter: \(\) => \{\s*setHovered\(true\)\s*scheduleOpen\(\)/)
+  // 交互本身需要浏览器事件循环；这里钉住实现的关键点：悬浮延时、插件级状态机、portal、菜单类名。
   assert.match(source, /HOVER_OPEN_DELAY/)
+  assert.match(source, /createHoverMenuController/)
+  assert.match(source, /hoverMenu\.enter\(\)/)
   assert.match(source, /ReactDOM\.createPortal/)
   assert.match(source, /className: 'dsh-sn-menu'/)
   assert.match(source, /role: 'menuitem'/)
@@ -131,4 +145,21 @@ test('侧边栏已经是收起状态时不再 toggle', async () => {
   loadPlugin({ frameCollapsed: true, layout: { toggleSidebar: () => { toggles += 1 } } })
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(toggles, 0)
+})
+
+test('流式重渲染反复 enter 不会取消已打开的悬浮菜单', async () => {
+  const { registrations } = loadPlugin()
+  const injected = registrations[0].options.inject()
+  const hoverMenu = injected.hoverMenu
+  hoverMenu.enter()
+  await new Promise(resolve => setTimeout(resolve, HOVER_OPEN_WAIT))
+  assert.equal(hoverMenu.getSnapshot().open, true, '悬浮延时后应打开')
+  // 模拟流式输出期间头部反复重渲染：每次都重新触发 mouseenter / enter()。
+  for (let index = 0; index < 10; index += 1) {
+    hoverMenu.enter()
+    await new Promise(resolve => setTimeout(resolve, 5))
+    assert.equal(hoverMenu.getSnapshot().open, true, `第 ${index + 1} 次重渲染后菜单应保持打开`)
+  }
+  hoverMenu.close()
+  assert.equal(hoverMenu.getSnapshot().open, false)
 })
