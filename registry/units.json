@@ -33,6 +33,14 @@
       "status": "experimental",
       "since": "2026-12-17",
       "summary": "把浏览器标签页标题钉死在「DeeSeek Harness」，不再跟随当前会话标题变化。"
+    },
+    {
+      "slug": "session-navigation",
+      "kind": "plugin",
+      "version": "0.1.0",
+      "status": "stable",
+      "since": "2026-12-17",
+      "summary": "近期会话切换面板（Ctrl/Cmd+Shift+K）与侧边栏悬浮临时展开；只读浏览器内已加载的会话摘要。"
     }
   ]
 }

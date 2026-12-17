@@ -1,0 +1,14 @@
+# session-navigation 变更记录
+
+格式：`## [x.y.z] - YYYY-MM-DD`，段落用 Added / Changed / Fixed / Removed。版本必须与 `registry/units.json` 及 `package.json` 一致。
+
+## Unreleased
+
+## [0.1.0] - 2026-12-17
+
+### Added
+
+- 近期会话切换面板：头部按钮 + 快捷键（`Ctrl/Cmd+Shift+K`，Linux Web `Ctrl+Shift+,`），本地搜索、置顶分组、键盘导航。
+- 侧边栏收起时的 Logo 悬浮临时展开：只在精确指针、1024px 以上生效，移出自动收起。
+- 面板样式跟随主题令牌：`bg-mask-2` 遮罩、`bg-layer-2` + 3% 品牌色面板、`elevation-prominent` 阴影；深色主题降低遮罩强度并加 5% 品牌色。
+- 单元测试覆盖：三个插槽注册、包名一致、CSS 只用主题令牌且不含硬编码颜色。

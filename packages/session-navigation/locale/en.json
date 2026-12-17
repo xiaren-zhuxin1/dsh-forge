@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session navigation",
+    "description": "Adds a keyboard-driven recent-session palette to the conversation header (Ctrl/Cmd+Shift+K; Ctrl+Shift+, on Linux Web, rebindable in Settings → Shortcuts). When the sidebar is collapsed, hovering the logo/toggle at the top of its rail temporarily expands it and collapses it again after the pointer leaves. Reads only session summaries already loaded in this browser; uploads nothing.",
+    "detail": "docs/DETAIL.md"
+  }
+}

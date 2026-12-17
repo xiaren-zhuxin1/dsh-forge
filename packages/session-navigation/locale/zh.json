@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "会话导航增强",
+    "description": "在对话页提供快捷键打开的近期会话切换面板（Ctrl/Cmd+Shift+K；Linux Web 默认 Ctrl+Shift+，可在 设置 → 快捷键 改）；侧边栏收起时，鼠标悬浮左侧栏顶部的 Logo/折叠按钮可临时展开，移出后自动收起。只读取当前浏览器已加载的会话摘要，不上传标题或消息内容。",
+    "detail": "docs/DETAIL.md"
+  }
+}

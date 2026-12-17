@@ -1,0 +1,4 @@
+# 把本包装进 profile。id 必须全局唯一，出错时它是最先要看的字段。
+- insert:
+    - id: session-navigation
+      name: '@forge/session-navigation'
