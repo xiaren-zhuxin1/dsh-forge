@@ -24,6 +24,8 @@ window.__ModuleLoader__.load({
     const HOVER_OPEN_DELAY = 120
     const HOVER_CLOSE_DELAY = 180
     const HOVER_LIMIT = 8
+    const HISTORY_KEY = 'dsh.sessionNavigation.history.v1'
+    const HISTORY_LIMIT = 50
     /** 页面重新打开/刷新后，是否把侧边栏收起为默认状态。 */
     const COLLAPSE_SIDEBAR_ON_START = true
 
@@ -54,6 +56,8 @@ window.__ModuleLoader__.load({
       'footer.close': '关闭',
       'footer.more': '还有 {n} 个会话，输入关键词搜索',
       'menu.openAll': '打开搜索面板',
+      'history.back': '后退',
+      'history.forward': '前进',
     }
 
     const en = {
@@ -83,6 +87,8 @@ window.__ModuleLoader__.load({
       'footer.close': 'Close',
       'footer.more': '{n} more sessions — type to search',
       'menu.openAll': 'Open search palette',
+      'history.back': 'Back',
+      'history.forward': 'Forward',
     }
 
     const CSS = `
@@ -109,6 +115,19 @@ window.__ModuleLoader__.load({
       .dsh-sn-icon-button:focus-visible {
         outline: 2px solid var(--dsw-alias-brand-primary);
         outline-offset: 1px;
+      }
+      .dsh-sn-icon-button:disabled {
+        opacity: .32;
+        cursor: default;
+      }
+      .dsh-sn-icon-button:disabled:hover {
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+      }
+      .dsh-sn-history-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
       }
       .dsh-sn-tooltip {
         position: absolute;
@@ -918,6 +937,215 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * 会话切换历史：浏览器的后退 / 前进语义。
+     *
+     * - ids 依次记录访问过的会话，index 指向当前所在位置；
+     * - observe(id) 在当前会话变化时调用：来自后退/前进（expected）只移动 index，
+     *   用户主动切到别的会话则截断前进分支并追加；
+     * - go(direction, { openSession, hasSession }) 按方向找最近一个仍存在的会话并打开；
+     * - 状态持久化到 localStorage，刷新页面后历史仍在。
+     */
+    function createSessionHistory() {
+      let ids = []
+      let index = -1
+      const expected = new Map()
+      let pendingIndex = null
+      let expectedTimer = null
+      let snapshot = { ids: [], index: -1 }
+      const listeners = new Set()
+
+      const emit = () => {
+        for (const listener of listeners) listener()
+      }
+      const publish = () => {
+        snapshot = { ids: ids.slice(), index }
+        emit()
+      }
+      const save = () => {
+        try {
+          window.localStorage.setItem(HISTORY_KEY, JSON.stringify({ ids, index }))
+        } catch {
+          // 本地存储不可用时仅保留内存历史
+        }
+      }
+
+      try {
+        const raw = window.localStorage.getItem(HISTORY_KEY)
+        if (raw !== null) {
+          const parsed = JSON.parse(raw)
+          if (parsed !== null && typeof parsed === 'object' && Array.isArray(parsed.ids)) {
+            const loaded = parsed.ids.filter(id => typeof id === 'string' && id !== '')
+            if (loaded.length > 0) {
+              const offset = Math.max(0, loaded.length - HISTORY_LIMIT)
+              ids = loaded.slice(offset)
+              const rawIndex = typeof parsed.index === 'number' ? parsed.index : loaded.length - 1
+              index = Math.max(0, Math.min(ids.length - 1, Math.round(rawIndex - offset)))
+            }
+          }
+        }
+      } catch {
+        // 忽略损坏的持久化
+      }
+      snapshot = { ids: ids.slice(), index }
+
+      const clearExpectedTimer = () => {
+        if (expectedTimer !== null) {
+          window.clearTimeout(expectedTimer)
+          expectedTimer = null
+        }
+      }
+      const clearExpected = () => {
+        expected.clear()
+        pendingIndex = null
+        clearExpectedTimer()
+      }
+      const armExpectedTimer = () => {
+        clearExpectedTimer()
+        expectedTimer = window.setTimeout(() => {
+          expectedTimer = null
+          expected.clear()
+          pendingIndex = null
+        }, 800)
+      }
+
+      const observe = sessionId => {
+        if (typeof sessionId !== 'string' || sessionId === '') return
+        if (expected.has(sessionId)) {
+          const target = expected.get(sessionId)
+          expected.delete(sessionId)
+          const next = Math.max(0, Math.min(ids.length - 1, target))
+          if (next !== index && ids[next] === sessionId) {
+            index = next
+            publish()
+            save()
+          }
+          if (target === pendingIndex) pendingIndex = null
+          if (expected.size === 0) clearExpectedTimer()
+          return
+        }
+        // 重复观察当前条目（例如头部重挂载）：不动待定目标，也不产生新条目
+        if (index >= 0 && ids[index] === sessionId) return
+        clearExpected()
+        // 用户主动切到别的会话：丢掉前进分支，追加新条目
+        const trimmed = ids.slice(0, index + 1)
+        trimmed.push(sessionId)
+        while (trimmed.length > HISTORY_LIMIT) trimmed.shift()
+        ids = trimmed
+        index = ids.length - 1
+        publish()
+        save()
+      }
+
+      const go = (direction, options = {}) => {
+        if (direction !== -1 && direction !== 1) return false
+        // 连续快速点击时，从「已请求但尚未切换完成」的目标继续往前走。
+        const base = pendingIndex !== null ? pendingIndex : index
+        let target = base + direction
+        while (target >= 0 && target < ids.length) {
+          const id = ids[target]
+          if (id !== ids[index] && (options.hasSession === undefined || options.hasSession(id))) {
+            expected.set(id, target)
+            pendingIndex = target
+            armExpectedTimer()
+            try {
+              options.openSession(id)
+            } catch {
+              expected.delete(id)
+              pendingIndex = null
+              return false
+            }
+            return true
+          }
+          target += direction
+        }
+        return false
+      }
+
+      const dispose = () => {
+        clearExpected()
+        listeners.clear()
+      }
+
+      return {
+        getSnapshot: () => snapshot,
+        subscribe: listener => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        observe,
+        go,
+        dispose,
+      }
+    }
+
+    function ChevronIcon({ direction, size = 16 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        'aria-hidden': 'true',
+      },
+        h('path', {
+          d: direction === 'back' ? 'M9.6 3.4 5 8l4.6 4.6' : 'M6.4 3.4 11 8l-4.6 4.6',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      )
+    }
+
+    function SessionHistoryNav({ t, history, openSession, useSessions }) {
+      const snapshot = React.useSyncExternalStore(history.subscribe, history.getSnapshot, history.getSnapshot)
+      const list = useSessions(state => state)
+      const currentId = React.useMemo(() => currentRowSessionId(list), [list])
+      const [tip, setTip] = React.useState(null)
+
+      React.useEffect(() => {
+        if (currentId !== undefined) history.observe(currentId)
+      }, [currentId, history])
+
+      const exists = React.useCallback(id => list.byId[id] !== undefined, [list])
+
+      const backTarget = React.useMemo(() => {
+        for (let i = snapshot.index - 1; i >= 0; i -= 1) {
+          if (exists(snapshot.ids[i])) return snapshot.ids[i]
+        }
+        return undefined
+      }, [snapshot, exists])
+      const forwardTarget = React.useMemo(() => {
+        for (let i = snapshot.index + 1; i < snapshot.ids.length; i += 1) {
+          if (exists(snapshot.ids[i])) return snapshot.ids[i]
+        }
+        return undefined
+      }, [snapshot, exists])
+
+      const go = direction => history.go(direction, { openSession, hasSession: exists })
+
+      const button = (direction, enabled, label) => h('button', {
+        type: 'button',
+        className: 'dsh-sn-icon-button',
+        'aria-label': label,
+        'aria-disabled': enabled ? undefined : 'true',
+        disabled: !enabled,
+        onMouseEnter: () => setTip(direction),
+        onMouseLeave: () => setTip(value => (value === direction ? null : value)),
+        onFocus: () => setTip(direction),
+        onBlur: () => setTip(value => (value === direction ? null : value)),
+        onClick: () => go(direction === 'back' ? -1 : 1),
+      },
+        h(ChevronIcon, { direction }),
+        tip === direction && enabled && h('span', { className: 'dsh-sn-tooltip' }, label),
+      )
+
+      return h('span', { className: 'dsh-sn-history-nav' },
+        button('back', backTarget !== undefined, t('history.back')),
+        button('forward', forwardTarget !== undefined, t('history.forward')),
+      )
+    }
+
     function RecentSessionsButton({
       t,
       hoverMenu,
@@ -1410,6 +1638,7 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         const store = createPaletteStore()
         const hoverMenu = createHoverMenuController()
+        const history = createSessionHistory()
         // 冒烟/无界面环境可能只有 slots：缺服务时降级为原样返回 key，不阻断挂载。
         const locale = ctx.locale
         const t = locale !== undefined && typeof locale.bind === 'function'
@@ -1431,6 +1660,7 @@ window.__ModuleLoader__.load({
         }
 
         ctx.effect(() => () => hoverMenu.dispose(), 'session-navigation: hover menu')
+        ctx.effect(() => () => history.dispose(), 'session-navigation: session history')
 
         if (ctx.shortcuts !== undefined && typeof ctx.shortcuts.register === 'function') ctx.effect(() => ctx.shortcuts.register({
           id: 'session.recentSwitch',
@@ -1461,6 +1691,17 @@ window.__ModuleLoader__.load({
             openSession: sessionId => ctx.uiWorkspace.openSession(sessionId),
           }),
         }, RecentSessionsButton))
+
+        ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+          name: 'conversation.session.header.utilities',
+          id: 'session-history-nav',
+          order: -30,
+          locale: NS,
+          inject: () => ({
+            history,
+            openSession: sessionId => ctx.uiWorkspace.openSession(sessionId),
+          }),
+        }, SessionHistoryNav))
 
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',

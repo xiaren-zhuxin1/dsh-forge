@@ -27,6 +27,7 @@ function loadPlugin(options = {}) {
     addEventListener: () => {},
     removeEventListener: () => {},
   }
+  const storage = options.storage ?? new Map()
   const windowObject = {
     __ModuleLoader__: { load: definition => { captured = definition } },
     setTimeout,
@@ -37,6 +38,11 @@ function loadPlugin(options = {}) {
     removeEventListener: () => {},
     innerWidth: 1280,
     innerHeight: 800,
+    localStorage: {
+      getItem: key => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => { storage.set(key, String(value)) },
+      removeItem: key => { storage.delete(key) },
+    },
   }
   const React = { createElement: () => null }
   const ReactDOM = { createPortal: node => node }
@@ -71,7 +77,7 @@ function loadPlugin(options = {}) {
       return () => {}
     },
   })
-  return { captured, registrations, styles, disposers }
+  return { captured, registrations, styles, disposers, storage }
 }
 
 test('客户端模块 id 等于包名', () => {
@@ -79,16 +85,18 @@ test('客户端模块 id 等于包名', () => {
   assert.equal(captured.id, '@forge/session-navigation')
 })
 
-test('注册三个插槽：头部按钮、遮罩面板、侧栏悬浮', () => {
+test('注册四个插槽：近期会话按钮、前进后退、遮罩面板、侧栏悬浮', () => {
   const { registrations } = loadPlugin()
   const names = registrations.map(entry => entry.options.name)
   assert.deepEqual(names, [
+    'conversation.session.header.utilities',
     'conversation.session.header.utilities',
     'shell.overlay',
     'sidebar.footer.action',
   ])
   assert.deepEqual(registrations.map(entry => entry.options.id), [
     'recent-sessions',
+    'session-history-nav',
     'recent-sessions.palette',
     'sidebar-hover-peek',
   ])
@@ -181,4 +189,94 @@ test('指针仍在按钮上时，重渲染补发的 mouseleave 不会关闭菜�
 
 test('不监听 scroll：打字机自动跟随滚动不会关闭菜单', () => {
   assert.doesNotMatch(source, /addEventListener\('scroll'/)
+})
+
+test('会话历史：观察切换、后退、前进、从别处切走截断前进分支', () => {
+  const { registrations } = loadPlugin()
+  const entry = registrations.find(item => item.options.id === 'session-history-nav')
+  const { history } = entry.options.inject()
+  history.observe('A')
+  history.observe('B')
+  history.observe('C')
+  assert.deepEqual(history.getSnapshot(), { ids: ['A', 'B', 'C'], index: 2 })
+
+  const opened = []
+  const openSession = id => opened.push(id)
+  const hasSession = id => ['A', 'B', 'C', 'D'].includes(id)
+
+  assert.equal(history.go(-1, { openSession, hasSession }), true)
+  assert.deepEqual(opened, ['B'])
+  history.observe('B')
+  assert.equal(history.getSnapshot().index, 1)
+
+  assert.equal(history.go(-1, { openSession, hasSession }), true)
+  assert.deepEqual(opened, ['B', 'A'])
+  history.observe('A')
+  assert.equal(history.getSnapshot().index, 0)
+
+  assert.equal(history.go(1, { openSession, hasSession }), true)
+  assert.deepEqual(opened, ['B', 'A', 'B'])
+  history.observe('B')
+  assert.equal(history.getSnapshot().index, 1)
+
+  // 后退后从别处切到 D：前进分支被截断
+  history.observe('D')
+  assert.deepEqual(history.getSnapshot(), { ids: ['A', 'B', 'D'], index: 2 })
+})
+
+test('会话历史：跳过已删除的会话，无目标时返回 false', () => {
+  const { registrations } = loadPlugin()
+  const history = registrations.find(item => item.options.id === 'session-history-nav').options.inject().history
+  history.observe('A')
+  history.observe('B')
+  history.observe('C')
+  const opened = []
+  assert.equal(history.go(-1, { openSession: id => opened.push(id), hasSession: id => id !== 'B' }), true)
+  assert.deepEqual(opened, ['A'], 'B 已删除时应直接跳到 A')
+  assert.equal(history.go(-1, { openSession: () => {}, hasSession: () => true }), false, '没有更早的会话')
+})
+
+test('会话历史：持久化到 localStorage，重新加载后可继续后退', () => {
+  const storage = new Map()
+  const first = loadPlugin({ storage })
+  const h1 = first.registrations.find(item => item.options.id === 'session-history-nav').options.inject().history
+  h1.observe('A')
+  h1.observe('B')
+  const second = loadPlugin({ storage })
+  const h2 = second.registrations.find(item => item.options.id === 'session-history-nav').options.inject().history
+  assert.deepEqual(h2.getSnapshot(), { ids: ['A', 'B'], index: 1 })
+})
+
+test('会话历史：重复观察同一会话不会产生重复条目', () => {
+  const { registrations } = loadPlugin()
+  const history = registrations.find(item => item.options.id === 'session-history-nav').options.inject().history
+  history.observe('A')
+  history.observe('A')
+  history.observe('B')
+  history.observe('B')
+  assert.deepEqual(history.getSnapshot(), { ids: ['A', 'B'], index: 1 })
+})
+
+test('前进后退按钮在头部工具栏注册并排在近期会话按钮之前', () => {
+  const { registrations } = loadPlugin()
+  const nav = registrations.find(item => item.options.id === 'session-history-nav')
+  assert.equal(nav.options.name, 'conversation.session.header.utilities')
+  assert.ok(nav.options.order < registrations.find(item => item.options.id === 'recent-sessions').options.order)
+})
+
+test('会话历史：连续快速点击后退依次回退，不破坏历史', () => {
+  const { registrations } = loadPlugin()
+  const history = registrations.find(item => item.options.id === 'session-history-nav').options.inject().history
+  history.observe('A')
+  history.observe('B')
+  history.observe('C')
+  const opened = []
+  const options = { openSession: id => opened.push(id), hasSession: () => true }
+  assert.equal(history.go(-1, options), true)
+  assert.equal(history.go(-1, options), true, '上一次切换还没完成时也能继续后退')
+  assert.deepEqual(opened, ['B', 'A'])
+  // 会话切换依次落地
+  history.observe('B')
+  history.observe('A')
+  assert.deepEqual(history.getSnapshot(), { ids: ['A', 'B', 'C'], index: 0 })
 })
