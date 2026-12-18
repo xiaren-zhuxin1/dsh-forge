@@ -127,7 +127,23 @@ window.__ModuleLoader__.load({
       .dsh-sn-history-nav {
         display: inline-flex;
         align-items: center;
-        gap: 2px;
+        gap: 0;
+        padding: 2px;
+        border-radius: 9px;
+        background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent);
+      }
+      .dsh-sn-history-nav .dsh-sn-icon-button {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+      }
+      .dsh-sn-history-nav .dsh-sn-icon-button:first-child {
+        margin-right: 1px;
+      }
+      .dsh-sn-history-nav .dsh-sn-icon-button:not(:disabled):hover {
+        background: var(--dsw-alias-bg-overlay);
+        color: var(--dsw-alias-label-primary);
+        box-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
       }
       .dsh-sn-tooltip {
         position: absolute;
@@ -265,9 +281,9 @@ window.__ModuleLoader__.load({
         align-items: flex-start;
         gap: 10px;
         box-sizing: border-box;
-        min-height: 48px;
-        padding: 8px 11px;
-        border-radius: 10px;
+        min-height: 46px;
+        padding: 7px 10px;
+        border-radius: 9px;
         color: var(--dsw-alias-label-primary);
         cursor: pointer;
         transition: background-color .1s ease, box-shadow .1s ease;
@@ -276,8 +292,8 @@ window.__ModuleLoader__.load({
         margin-top: 2px;
       }
       .dsh-sn-row.is-active {
-        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
-        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent);
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
       }
       .dsh-sn-row:active {
         background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
@@ -371,10 +387,12 @@ window.__ModuleLoader__.load({
         display: flex;
         flex-direction: column;
         gap: 1px;
-        padding: 6px;
-        border-radius: 14px;
-        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 3%, var(--dsw-alias-bg-layer-2));
-        box-shadow: var(--dsw-elevation-prominent);
+        padding: 5px;
+        border-radius: 12px;
+        background: var(--dsw-alias-bg-layer-2);
+        box-shadow:
+          var(--dsw-elevation-prominent),
+          0 0 0 .5px color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent);
         animation: dsh-sn-pop .12s cubic-bezier(.2, .9, .3, 1);
         overflow: auto;
         scrollbar-width: thin;
@@ -382,10 +400,11 @@ window.__ModuleLoader__.load({
       .dsh-sn-menu-row {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 9px;
         width: 100%;
         box-sizing: border-box;
-        padding: 7px 9px;
+        min-height: 40px;
+        padding: 6px 8px;
         border: 0;
         border-radius: 8px;
         background: transparent;
@@ -393,11 +412,15 @@ window.__ModuleLoader__.load({
         font: inherit;
         text-align: left;
         cursor: pointer;
+        transition: background-color .08s ease;
       }
       .dsh-sn-menu-row:hover,
       .dsh-sn-menu-row:focus-visible {
-        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent);
         outline: none;
+      }
+      .dsh-sn-menu-row:active {
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
       }
       .dsh-sn-menu-row .dsh-sn-row-status {
         margin-top: 0;
@@ -409,35 +432,39 @@ window.__ModuleLoader__.load({
       .dsh-sn-menu-title {
         overflow: hidden;
         color: var(--dsw-alias-label-primary);
-        font-size: 12.5px;
+        font-size: 13px;
         font-weight: 500;
-        line-height: 17px;
+        line-height: 18px;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
       .dsh-sn-menu-meta {
         overflow: hidden;
+        margin-top: 1px;
         color: var(--dsw-alias-label-secondary);
-        font-size: 10.5px;
-        line-height: 14px;
+        font-size: 11px;
+        line-height: 15px;
+        opacity: .85;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
       .dsh-sn-menu-foot {
-        margin-top: 3px;
-        padding: 6px 9px 4px;
+        margin-top: 2px;
+        padding: 6px 8px;
         border: 0;
         border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 55%, transparent);
         border-radius: 0 0 8px 8px;
         background: transparent;
-        color: var(--dsw-alias-label-secondary);
+        color: var(--dsw-alias-brand-primary);
         font: inherit;
-        font-size: 10.5px;
+        font-size: 11px;
+        font-weight: 500;
         text-align: left;
         cursor: pointer;
       }
       .dsh-sn-menu-foot:hover {
-        color: var(--dsw-alias-label-primary);
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent);
+        border-radius: 8px;
       }
       .dsh-sn-menu-empty {
         padding: 18px 12px;
@@ -492,6 +519,9 @@ window.__ModuleLoader__.load({
       }
       body[data-ds-dark-theme] .dsh-sn-panel {
         background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-2));
+      }
+      body[data-ds-dark-theme] .dsh-sn-menu {
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, var(--dsw-alias-bg-layer-2));
       }
 
       @keyframes dsh-sn-fade {
@@ -1079,7 +1109,9 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function ChevronIcon({ direction, size = 16 }) {
+    /** 历史「后退/前进」图标：带箭杆的弯箭头，比裸 chevron 更像浏览器历史。 */
+    function HistoryArrowIcon({ direction, size = 16 }) {
+      const back = direction === 'back'
       return h('svg', {
         width: size,
         height: size,
@@ -1087,10 +1119,11 @@ window.__ModuleLoader__.load({
         fill: 'none',
         'aria-hidden': 'true',
       },
+        // 主箭头：水平箭杆指向左/右 + 箭头头部
         h('path', {
-          d: direction === 'back' ? 'M9.6 3.4 5 8l4.6 4.6' : 'M6.4 3.4 11 8l-4.6 4.6',
+          d: back ? 'M12.5 8H4M7 4.5 3.5 8 7 11.5' : 'M3.5 8H12M9 4.5 12.5 8 9 11.5',
           stroke: 'currentColor',
-          strokeWidth: 1.6,
+          strokeWidth: 1.5,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
         }),
@@ -1136,7 +1169,7 @@ window.__ModuleLoader__.load({
         onBlur: () => setTip(value => (value === direction ? null : value)),
         onClick: () => go(direction === 'back' ? -1 : 1),
       },
-        h(ChevronIcon, { direction }),
+        h(HistoryArrowIcon, { direction }),
         tip === direction && enabled && h('span', { className: 'dsh-sn-tooltip' }, label),
       )
 
