@@ -109,17 +109,20 @@ test('样式只使用主题令牌，不写死颜色', () => {
   const css = styles[0].textContent
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, 'CSS 不应出现十六进制硬编码颜色')
   assert.doesNotMatch(css, /\brgb\(|\brgba\(|\bhsl\(/i, 'CSS 不应出现 rgb/hsl 硬编码颜色')
-  assert.match(css, /--dsw-alias-bg-mask-2/)
-  assert.match(css, /--dsw-alias-bg-layer-2/)
+  assert.match(css, /--dsw-specific-menu/, '浮层应使用官方菜单材质')
+  assert.match(css, /--dsw-menu-backdrop-filter/, '浮层应使用官方菜单模糊')
+  assert.match(css, /--dsw-alias-interactive-bg-hover/, '交互反馈应使用官方交互色')
   assert.match(css, /--dsw-elevation-prominent/)
-  assert.match(css, /--dsw-radius-panel/)
+  assert.match(css, /--dsw-radius-lg/)
+  assert.doesNotMatch(css, /--dsw-alias-brand-primary/, '不应再用 brand 色自造配色')
 })
 
-test('深色主题有单独的低反差覆盖', () => {
+test('浮层材质全部来自官方令牌，无需深色主题特判', () => {
   const { styles } = loadPlugin()
   const css = styles[0].textContent
-  assert.match(css, /body\[data-ds-dark-theme\]\s+\.dsh-sn-overlay/)
-  assert.match(css, /body\[data-ds-dark-theme\]\s+\.dsh-sn-panel/)
+  // specific-menu / menu-backdrop-filter / elevation 在深浅色下由主题自适应，
+  // 插件不应再写 body[data-ds-dark-theme] 的自造覆盖。
+  assert.doesNotMatch(css, /body\[data-ds-dark-theme\]/)
 })
 
 test('Host 半区不注册任何能力', async () => {

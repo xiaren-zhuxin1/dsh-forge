@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Changed
+
+- UI 对齐官方设计系统：浮层（悬浮菜单 / 面板 / tooltip）材质统一换成官方菜单令牌（`--dsw-specific-menu` + `--dsw-menu-backdrop-filter` + `--dsw-elevation-*`），深浅色由主题自适应，删除全部自造的深色覆盖与 `color-mix` 配色；交互反馈改用官方 `interactive-bg-*` 令牌，文字层级按 primary/secondary/tertiary 重排，圆角走 `--dsw-radius-*`；前进/后退图标换成带箭杆的历史箭头。
+
 ## [0.4.1] - 2026-12-18
 
 ### Changed
