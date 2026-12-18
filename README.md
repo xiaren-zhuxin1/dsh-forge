@@ -51,7 +51,7 @@ docs/                    01 插件 · 02 Skill · 03 约定与版本 · 04 验�
 | Skill | `dsh-forge-scaffold` | 0.2.0 | 稳定 | [`skills/dsh-forge-scaffold/SKILL.md`](skills/dsh-forge-scaffold/SKILL.md) | 在本仓库新建或修改插件/Skill 时加载的开发流程 skill。 |
 | 插件 | `fixed-title` | 0.1.0 | 实验 | [`packages/fixed-title`](packages/fixed-title) | 把浏览器标签页标题钉死在「DeeSeek Harness」，不再跟随当前会话标题变化。 |
 | 插件 | `server-resource-monitor` | 0.1.0 | 实验 | [`packages/server-resource-monitor`](packages/server-resource-monitor) | 服务器资源监控页面：CPU、内存/Swap、磁盘/IO、网络（含 IP/MAC/网关/DNS）、负载与 Top 进程，带趋势、可用余量和按阈值判定。 |
-| 插件 | `session-navigation` | 0.4.1 | 稳定 | [`packages/session-navigation`](packages/session-navigation) | 近期会话切换面板（Ctrl/Cmd+Shift+K）与侧边栏悬浮临时展开；只读浏览器内已加载的会话摘要。 |
+| 插件 | `session-navigation` | 0.4.3 | 稳定 | [`packages/session-navigation`](packages/session-navigation) | 近期会话切换面板（Ctrl/Cmd+Shift+K）与侧边栏悬浮临时展开；只读浏览器内已加载的会话摘要。 |
 
 <!-- units:end -->
 
