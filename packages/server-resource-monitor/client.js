@@ -103,6 +103,7 @@ window.__ModuleLoader__.load({
         'network.columns.state': '状态',
         'network.columns.ip': 'IP 地址',
         'network.columns.mac': 'MAC 地址',
+        'network.columns.today': '今日流量',
         'network.columns.rx': '下行',
         'network.columns.tx': '上行',
         'network.columns.link': '链路',
@@ -110,6 +111,7 @@ window.__ModuleLoader__.load({
         'network.up': '在线',
         'network.down': '离线',
         'network.noIp': '未配置 IP',
+        'network.todayTotal': '今日合计：↓ {rx} · ↑ {tx}',
         'network.gateway': '网关 {value}',
         'network.dns': 'DNS {value}',
         'network.threshold': '阈值：偏紧 ≥{tight}% · 不足 ≥{insufficient}%；错误/丢包 ≥0.5 / 10 次/秒',
@@ -215,6 +217,7 @@ window.__ModuleLoader__.load({
         'network.columns.state': 'State',
         'network.columns.ip': 'IP address',
         'network.columns.mac': 'MAC address',
+        'network.columns.today': 'Today',
         'network.columns.rx': 'Down',
         'network.columns.tx': 'Up',
         'network.columns.link': 'Link',
@@ -222,6 +225,7 @@ window.__ModuleLoader__.load({
         'network.up': 'Up',
         'network.down': 'Down',
         'network.noIp': 'No IP assigned',
+        'network.todayTotal': 'Today: ↓ {rx} · ↑ {tx}',
         'network.gateway': 'Gateway {value}',
         'network.dns': 'DNS {value}',
         'network.threshold': 'Thresholds: tight ≥{tight}% · insufficient ≥{insufficient}%; errors/drops ≥0.5 / 10 per second',
@@ -422,8 +426,9 @@ window.__ModuleLoader__.load({
       .srm-num { font-variant-numeric: tabular-nums; }
       .srm-inline-usage { display: flex; align-items: center; gap: 8px; min-width: 120px; }
       .srm-inline-usage .srm-bar { width: 72px; flex: none; }
-      .srm-ip-cell { display: flex; flex-direction: column; gap: 1px; font-size: 11px; line-height: 1.35; }
-      .srm-ip6 { color: var(--dsw-alias-label-secondary); font-size: 10.5px; }
+      .srm-ip-cell { display: flex; align-items: center; gap: 5px; width: 220px; max-width: 220px; overflow: hidden; white-space: nowrap; font-size: 11px; line-height: 1.35; }
+      .srm-ip-primary { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      .srm-ip-count { flex: none; color: var(--dsw-alias-label-secondary); font-size: 10.5px; }
       .srm-empty { padding: 18px 4px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 12px; }
       .srm-load-row { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
       .srm-load-row b { color: var(--dsw-alias-label-primary); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -921,6 +926,15 @@ window.__ModuleLoader__.load({
       if (Array.isArray(summary.dns) && summary.dns.length > 0) {
         summaryParts.push(t('network.dns', { value: summary.dns.join(', ') }))
       }
+      const physical = interfaces.filter(row => !row.virtual)
+      const todayRx = physical.reduce((sum, row) => sum + (Number(row.rxBytesToday) || 0), 0)
+      const todayTx = physical.reduce((sum, row) => sum + (Number(row.txBytesToday) || 0), 0)
+      if (physical.length > 0) {
+        summaryParts.push(t('network.todayTotal', {
+          rx: fmtBytes(todayRx),
+          tx: fmtBytes(todayTx),
+        }))
+      }
       return h(SectionCard, {
         title: t('network.title'),
         level: component.level,
@@ -943,16 +957,29 @@ window.__ModuleLoader__.load({
             key: 'ip',
             label: t('network.columns.ip'),
             render: row => {
-              const lines = [
-                ...(row.ipv4 ?? []).map(ip => h('div', { key: `v4-${ip}`, className: 'srm-ip' }, ip)),
-                ...(row.ipv6 ?? []).map(ip => h('div', { key: `v6-${ip}`, className: 'srm-ip srm-ip6' }, ip)),
-              ]
-              return lines.length > 0 ? h('div', { className: 'srm-ip-cell' }, lines) : t('network.noIp')
+              const addresses = [...(row.ipv4 ?? []), ...(row.ipv6 ?? [])]
+              if (addresses.length === 0) return t('network.noIp')
+              const primary = addresses[0]
+              return h('div', {
+                className: 'srm-ip-cell',
+                title: addresses.join('\n'),
+                'aria-label': addresses.join(', '),
+              },
+              h('span', { className: 'srm-ip-primary' }, primary),
+              addresses.length > 1
+                ? h('span', { className: 'srm-ip-count' }, `+${addresses.length - 1}`)
+                : null)
             },
           },
           { key: 'mac', label: t('network.columns.mac'), render: row => row.mac ?? '—' },
           { key: 'rx', label: t('network.columns.rx'), numeric: true, render: row => fmtRate(row.rxBytesPerSec) },
           { key: 'tx', label: t('network.columns.tx'), numeric: true, render: row => fmtRate(row.txBytesPerSec) },
+          {
+            key: 'today',
+            label: t('network.columns.today'),
+            numeric: true,
+            render: row => `↓ ${fmtBytes(row.rxBytesToday)} · ↑ ${fmtBytes(row.txBytesToday)}`,
+          },
           {
             key: 'link',
             label: t('network.columns.link'),

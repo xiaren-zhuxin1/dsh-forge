@@ -5,7 +5,12 @@
  * The browser half polls that route; sampling only runs while a page is asking,
  * so an idle profile does no metric collection in the background.
  */
-import { CLIENT_REFRESH_MS, MonitorSampler, SAMPLE_INTERVAL_MS } from './metrics.js'
+import {
+  CLIENT_REFRESH_MS,
+  MonitorSampler,
+  SAMPLE_INTERVAL_MS,
+  TRAFFIC_SAMPLE_MS,
+} from './metrics.js'
 
 export const name = 'server-resource-monitor'
 export const inject = []
@@ -22,6 +27,19 @@ export function apply(ctx) {
   const register = scope => {
     const connection = scope.connection ?? scope.get?.('connection')
     if (!connection?.fetch?.register) return
+    scope.effect(() => {
+      let stopped = false
+      const tick = () => {
+        if (!stopped) sampler.sampleTraffic().catch(() => {})
+      }
+      tick()
+      const timer = setInterval(tick, TRAFFIC_SAMPLE_MS)
+      timer.unref?.()
+      return () => {
+        stopped = true
+        clearInterval(timer)
+      }
+    }, 'server-resource-monitor: daily traffic')
     scope.effect(() => connection.fetch.register({
       path: ROUTE_PATH,
       methods: ['GET'],

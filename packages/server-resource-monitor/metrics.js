@@ -5,13 +5,16 @@
  * previous counter snapshot internally so CPU, disk-IO, network, and process
  * CPU rates are deltas between two local readings rather than invented values.
  */
-import { readFile, readdir, statfs } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, statfs, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import os from 'node:os'
 
 /** How often the Host refreshes its cached snapshot. */
 export const SAMPLE_INTERVAL_MS = 3000
 /** Suggested browser polling interval served with every snapshot. */
 export const CLIENT_REFRESH_MS = 3000
+/** Keep the daily traffic baseline warm even when the page is closed. */
+export const TRAFFIC_SAMPLE_MS = 60000
 /** The full /proc process scan is heavier than the counter files, so it runs less often. */
 const PROCESS_SAMPLE_MS = 10000
 /** Capacity and inode figures change slowly; avoid statfs on every two-second tick. */
@@ -20,6 +23,14 @@ const FILESYSTEM_SAMPLE_MS = 30000
 const HISTORY_LIMIT = 200
 /** Drop old samples after a long idle gap instead of drawing a misleading flat bridge. */
 const HISTORY_RESET_GAP_MS = 60000
+/** Persistent baseline/accumulator for per-interface daily traffic. */
+const TRAFFIC_STATE_DIR = process.env.DSH_HOME
+  ? join(process.env.DSH_HOME, 'state', 'server-resource-monitor')
+  : join(os.homedir(), '.local', 'state', 'server-resource-monitor')
+const TRAFFIC_STATE_PATH = join(TRAFFIC_STATE_DIR, 'daily-traffic.json')
+const TRAFFIC_SAVE_MS = 30000
+/** Bridges, container links and tunnels are shown but excluded from physical totals. */
+const VIRTUAL_INTERFACE_PATTERN = /^(?:lo|docker|veth|br-|virbr|vmnet|tun|tap|wg|tailscale|dummy)/i
 
 const SECTOR_BYTES = 512
 const PAGE_BYTES = 4096
@@ -127,6 +138,17 @@ function hexToIpv4(value) {
   const number = Number.parseInt(value, 16)
   if (!Number.isFinite(number)) return null
   return [number & 255, (number >> 8) & 255, (number >> 16) & 255, (number >> 24) & 255].join('.')
+}
+
+function localDateKey(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function isVirtualInterface(name) {
+  return VIRTUAL_INTERFACE_PATTERN.test(name)
 }
 
 function parseMeminfo(text) {
@@ -319,8 +341,9 @@ export function evaluateSnapshot(snapshot) {
  * the cache and `read()` returns it without stacking concurrent scans.
  */
 export class MonitorSampler {
-  constructor({ intervalMs = SAMPLE_INTERVAL_MS } = {}) {
+  constructor({ intervalMs = SAMPLE_INTERVAL_MS, statePath = TRAFFIC_STATE_PATH } = {}) {
     this.intervalMs = intervalMs
+    this.statePath = statePath
     this.snapshot = null
     this.lastSampleAt = 0
     this.pending = null
@@ -336,6 +359,9 @@ export class MonitorSampler {
     this.filesystemCache = null
     this.lastFilesystemSampleAt = 0
     this.history = []
+    this.trafficState = null
+    this.trafficPending = null
+    this.lastTrafficSaveAt = 0
   }
 
   /**
@@ -671,13 +697,9 @@ export class MonitorSampler {
     return devices.slice(0, 12)
   }
 
-  async readNetwork() {
+  async readTrafficCounters() {
     const text = await readFile('/proc/net/dev', 'utf8')
-    const interfaceAddresses = os.networkInterfaces()
-    const now = Date.now()
-    const previous = this.previous.networks
-    const next = new Map()
-    const interfaces = []
+    const counters = new Map()
     for (const line of text.split('\n')) {
       if (!line.includes(':')) continue
       const separator = line.indexOf(':')
@@ -685,7 +707,7 @@ export class MonitorSampler {
       if (!name || name === 'lo') continue
       const values = line.slice(separator + 1).trim().split(/\s+/).map(Number)
       if (values.length < 16 || !values.every(Number.isFinite)) continue
-      const counters = {
+      counters.set(name, {
         rxBytes: values[0],
         rxPackets: values[1],
         rxErrors: values[2],
@@ -694,7 +716,137 @@ export class MonitorSampler {
         txPackets: values[9],
         txErrors: values[10],
         txDrops: values[11],
+      })
+    }
+    return counters
+  }
+
+  async readBootId() {
+    try {
+      return (await readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim()
+    } catch {
+      return null
+    }
+  }
+
+  async ensureTrafficState() {
+    if (this.trafficState !== null) return this.trafficState
+    let state = null
+    try {
+      const parsed = JSON.parse(await readFile(this.statePath, 'utf8'))
+      if (parsed !== null && typeof parsed === 'object'
+        && typeof parsed.date === 'string'
+        && parsed.interfaces !== null && typeof parsed.interfaces === 'object') {
+        state = parsed
       }
+    } catch {
+      // The state file is optional; a missing/corrupt file starts a fresh day.
+    }
+    this.trafficState = state ?? {
+      date: localDateKey(),
+      bootId: null,
+      interfaces: {},
+      updatedAt: null,
+    }
+    return this.trafficState
+  }
+
+  async saveTrafficState(force = false) {
+    if (this.trafficState === null) return
+    if (!force && Date.now() - this.lastTrafficSaveAt < TRAFFIC_SAVE_MS) return
+    try {
+      await mkdir(dirname(this.statePath), { recursive: true })
+      const temporary = `${this.statePath}.${process.pid}.tmp`
+      await writeFile(temporary, `${JSON.stringify(this.trafficState)}\n`, { mode: 0o600 })
+      await rename(temporary, this.statePath)
+      this.lastTrafficSaveAt = Date.now()
+    } catch {
+      // Daily totals remain available in memory even when state persistence fails.
+    }
+  }
+
+  async updateDailyTraffic(counters) {
+    if (this.trafficPending !== null) await this.trafficPending
+    this.trafficPending = this.updateDailyTrafficInternal(counters)
+    try {
+      return await this.trafficPending
+    } finally {
+      this.trafficPending = null
+    }
+  }
+
+  async updateDailyTrafficInternal(counters) {
+    const state = await this.ensureTrafficState()
+    const today = localDateKey()
+    const bootId = await this.readBootId()
+    const bootChanged = state.bootId !== null && bootId !== null && state.bootId !== bootId
+    if (state.date !== today) {
+      state.date = today
+      state.bootId = bootId
+      state.interfaces = {}
+    } else if (bootChanged) {
+      for (const entry of Object.values(state.interfaces)) {
+        entry.lastRx = null
+        entry.lastTx = null
+      }
+      state.bootId = bootId
+    }
+    if (state.bootId === null) state.bootId = bootId
+    const daily = new Map()
+    for (const [name, current] of counters) {
+      const existed = state.interfaces[name] !== undefined
+      let entry = state.interfaces[name]
+      if (entry === undefined || !Number.isFinite(entry.dayRx) || !Number.isFinite(entry.dayTx)) {
+        entry = { lastRx: current.rxBytes, lastTx: current.txBytes, dayRx: 0, dayTx: 0 }
+      }
+      let deltaRx = 0
+      let deltaTx = 0
+      if (Number.isFinite(entry.lastRx) && Number.isFinite(entry.lastTx)) {
+        if (current.rxBytes >= entry.lastRx && current.txBytes >= entry.lastTx) {
+          deltaRx = current.rxBytes - entry.lastRx
+          deltaTx = current.txBytes - entry.lastTx
+        } else {
+          // Counter reset or interface recreated: count what is visible since reset.
+          deltaRx = current.rxBytes
+          deltaTx = current.txBytes
+        }
+      } else if (existed && bootChanged) {
+        // A reboot resets /proc/net/dev counters; keep the saved day total and add
+        // the traffic accumulated since the new boot.
+        deltaRx = current.rxBytes
+        deltaTx = current.txBytes
+      }
+      entry.dayRx += deltaRx
+      entry.dayTx += deltaTx
+      entry.lastRx = current.rxBytes
+      entry.lastTx = current.txBytes
+      state.interfaces[name] = entry
+      daily.set(name, { rxBytesToday: entry.dayRx, txBytesToday: entry.dayTx })
+    }
+    for (const name of Object.keys(state.interfaces)) {
+      if (!counters.has(name)) delete state.interfaces[name]
+    }
+    state.updatedAt = new Date().toISOString()
+    this.trafficState = state
+    await this.saveTrafficState()
+    return daily
+  }
+
+  /** Refresh daily traffic counters without collecting the heavier metrics. */
+  async sampleTraffic() {
+    const counters = await this.readTrafficCounters()
+    await this.updateDailyTraffic(counters)
+  }
+
+  async readNetwork() {
+    const trafficCounters = await this.readTrafficCounters()
+    const daily = await this.updateDailyTraffic(trafficCounters)
+    const interfaceAddresses = os.networkInterfaces()
+    const now = Date.now()
+    const previous = this.previous.networks
+    const next = new Map()
+    const interfaces = []
+    for (const [name, counters] of trafficCounters) {
       const old = previous.get(name)
       let rxBytesPerSec = null
       let txBytesPerSec = null
@@ -748,14 +900,18 @@ export class MonitorSampler {
       const linkRate = speedMbps === null || (rxBytesPerSec === null && txBytesPerSec === null)
         ? null
         : Math.max(rxBytesPerSec ?? 0, txBytesPerSec ?? 0) * 8 / (speedMbps * 1_000_000) * 100
+      const dailyCounters = daily.get(name)
       interfaces.push({
         interface: name,
         up: operstate === 'up' || operstate === 'unknown',
+        virtual: isVirtualInterface(name),
         speedMbps,
         mtu,
         mac,
         ipv4: [...new Set(ipv4)],
         ipv6: [...new Set(ipv6)],
+        rxBytesToday: dailyCounters?.rxBytesToday ?? 0,
+        txBytesToday: dailyCounters?.txBytesToday ?? 0,
         rxBytesPerSec: round(rxBytesPerSec),
         txBytesPerSec: round(txBytesPerSec),
         rxPacketsPerSec: round(rxPacketsPerSec),

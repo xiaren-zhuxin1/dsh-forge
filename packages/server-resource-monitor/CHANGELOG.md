@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- 网络表增加每个接口的今日累计接收/发送流量，以及物理网卡今日合计。
+- IP 地址列单行省略显示，悬停 `title` 查看全部 IPv4/IPv6 地址。
+- 每日流量状态持久化到 `$DSH_HOME/state/server-resource-monitor/daily-traffic.json`，每分钟轻量刷新日切基线。
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
