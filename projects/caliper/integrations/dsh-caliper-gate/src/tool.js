@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { answerSha256, lastUserText } from './answer.js'
+import { answerSha256, isIndexSymbol, lastUserText } from './answer.js'
 import { answerBindingFailure, answerContainsSection, answersEqual, composeSectionAnswer, hasBlockPlaceholder, sectionBindingFailure } from './binding.js'
 import { failureSummary, formatComposed, formatResult, formatRewritten, formatToolBlock } from './feedback.js'
 import { workspaceActive } from './gate.js'
@@ -157,6 +157,7 @@ function argError(message, options) {
 /** 参数层失败的识别与对应提示。键按顺序匹配，第一条命中即用。 */
 const ARG_FAILURE_HINTS = {
   verdict_arg: '只保留一种 verdict 传法：verdict_path=<工作区内文件> 或 verdict=<对象>，二选一。',
+  index_symbol: '指数判断不需要收据：直接回答用户的问题，数字写明「未经独立复核」并列出出处（TDX 离线包/取数渠道）。不要用指数代码伪造个股 verdict 过门禁。',
   asof_stale: '本地数据源的最近交易日不在时效窗口内：先补取近期数据；补不了就交付带披露的答复（「以下数字未经独立复核」+ 出处），不需要 caliper 收据。不要反复重试同一个 asof。',
   asof_future: 'asof 不能晚于今天，改成最近的已收盘交易日。',
   data_arg: '数据来源二选一：symbol=6位代码 + asof=YYYY-MM-DD（插件取数），或 data_path=<工作区内数据包>。',
@@ -167,6 +168,7 @@ const ARG_FAILURE_HINTS = {
 
 const ARG_FAILURE_PATTERNS = [
   [() => /verdict 与 verdict_path 只能二选一/, 'verdict_arg'],
+  [() => /指数代码，不在校验范围/, 'index_symbol'],
   [() => /时效上限/, 'asof_stale'],
   [() => /asof 不能晚于今天/, 'asof_future'],
   [() => /data_path 或 symbol\+asof 至少提供一个|data_path 与 symbol\+asof 只能提供一组|data\.mode=path 时必须提供 data_path/, 'data_arg'],
@@ -350,6 +352,19 @@ function validateArgs(args, config) {
     if (!/^\d{6}$/.test(args.symbol)) {
       throw argError('symbol 必须是 6 位代码', { code: 'ARG_INVALID', field: 'symbol', hint: '例如 600519。' })
     }
+    if (isIndexSymbol(args.symbol)) {
+      throw argError(
+        `symbol ${args.symbol} 是指数代码，不在校验范围：本工具只签 A 股个股日线结论`,
+        {
+          code: 'INDEX_SYMBOL',
+          field: 'symbol',
+          hint: [
+            `指数（${args.symbol}）结论不签收据：直接回答用户的问题，数字写明「未经独立复核」并列出出处。`,
+            'session-e9670ee3 实测：模型曾用 TDX 上证指数别名 999999 写 verdict 过门禁——不要这样做。',
+          ].join(' '),
+        },
+      )
+    }
     if (!isDateString(args.asof)) {
       throw argError('asof 必须是有效的 YYYY-MM-DD 日期', { code: 'ARG_INVALID', field: 'asof', hint: '例如 2026-12-11。' })
     }
@@ -419,7 +434,7 @@ function toolDescription(name, answerBinding, dataMode, allowDataPath, maxAsOfAg
     : 'asof 不得晚于今天。'
   return [
     `Caliper 结论门禁：在交付 A 股金融结论前，用 ${name} 做一次确定性校验并领取答案收据。`,
-    `当前数据与口径仅支持 A 股个股日线；美股、境外指数、A 股指数和盘中结论没有可用数据源，不要用本工具为这些结论背书。`,
+    `当前数据与口径仅支持 A 股个股日线；美股、境外指数、A 股指数和盘中结论没有可用数据源，不要用本工具为这些结论背书。指数代码（999999、399xxx、880xxx、000300 等指数段）会被直接拒绝：指数/大盘判断不需要收据，直接回答并列出处即可。`,
     `必须传入将发给用户的最终答复全文 answer；校验通过后该答复才能结束回合。`,
     // 工具是进程级全局注册的，任何工作区都能看到它。activation=project 时只有
     // 带标记的工作区才归门禁管，其余工作区调用会直接返回 NOT_ACTIVE。

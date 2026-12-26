@@ -46,6 +46,23 @@ export function createReceiptStore(options = {}) {
       }
       return record
     },
+    // 回合内最近一次签发的收据（不看 answer 哈希）。turn-stopping 在最终消息
+    // 哈希不命中时用它点名根因：session-e9670ee3 实测，模型 COMPOSED 后用
+    // bash 清理/润色文本再发出，三次 NO_RECEIPT 只说「没有收据」，模型不知道
+    // 自己改坏了什么。有了它就能告诉模型"收据在，是你改了字"。
+    latestForTurn(sessionId, turn) {
+      prune()
+      const target = String(sessionId)
+      const wantedTurn = Number.isInteger(turn) && turn > 0 ? turn : null
+      let latest = null
+      for (const record of records.values()) {
+        if (record.sessionId !== target) continue
+        if (wantedTurn !== null && record.turn !== wantedTurn) continue
+        // >= ：同一毫秒签发两张收据时，后签发的胜出（Map 保序，语义=最近一次）
+        if (!latest || record.createdAt >= latest.createdAt) latest = record
+      }
+      return latest
+    },
     clear(sessionId) {
       const target = String(sessionId)
       for (const [key, record] of records) {

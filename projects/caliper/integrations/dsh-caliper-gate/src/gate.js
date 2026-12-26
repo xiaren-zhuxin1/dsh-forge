@@ -749,11 +749,18 @@ export function createTurnGate({
       : receipt && !receiptWorkspaceMatches
         ? '已有收据属于其他工作区；最终答复必须在当前工作区重新校验。'
         : null
+    // 同回合已有收据但哈希不命中：不是"没有收据"，是模型在 COMPOSED 之后改动了
+    // 成品文本（session-e9670ee3：bash 清理占位符/润色后发出，三次 NO_RECEIPT
+    // 触发硬停）。点名根因，告诉它收据还在、该怎么发。
+    const turnReceipt = receipt ? null : receipts.latestForTurn(sessionId, turn)
+    const mutatedHint = !receipt && turnReceipt && turnReceipt.answerHash !== answerHash
+      ? `本回合已签发过收据 ${String(turnReceipt.id).slice(0, 8)}（绑定成品答复 sha256 ${String(turnReceipt.answerHash).slice(0, 12)}…），但你发出的最终消息与它不一致——这是在 COMPOSED 之后又改动了文本。把最后一次工具返回的 canonical_answer 一字不动地原样发出；不要用 bash 清理或润色，不要增删任何字符。`
+      : null
     const failures = mismatchReason ? [] : (receipt?.failures || [])
     const reason = mismatchReason
       || (receipt
         ? `收据状态为 ${receipt.status}，不允许直接交付。`
-        : '最终答复没有 Caliper 收据。')
+        : (mutatedHint ?? '最终答复没有 Caliper 收据。'))
 
     await failTurn({
       agent,
@@ -761,7 +768,7 @@ export function createTurnGate({
       sessionId,
       turn,
       reason,
-      status: receipt?.status || 'NO_RECEIPT',
+      status: receipt?.status || (mutatedHint ? 'RECEIPT_MUTATED' : 'NO_RECEIPT'),
       failures,
       hasHandoff: false,
       answerHash,

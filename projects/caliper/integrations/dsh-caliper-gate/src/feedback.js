@@ -119,6 +119,7 @@ export function formatComposed(value) {
   return [
     `Caliper ANSWER_COMPOSED${receipt} · 收据已签发`,
     '校验附注块已附在成品答复末尾（你的正文在前、块在后，占位符已移除），收据绑定下面这份成品答复。请把它原样作为最终答复发出，不要改写、摘要或在末尾追加说明：',
+    '（发出前不要再做任何清理或润色——用 bash/编辑器处理这段文本会让收据哈希失配，回合会被门禁硬停。）',
     '',
     canonical,
   ].join('\n').trim()

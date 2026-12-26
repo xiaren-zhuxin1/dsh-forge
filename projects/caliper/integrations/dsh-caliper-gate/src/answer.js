@@ -94,6 +94,37 @@ const INDEX_HEAD_CODES = [
   '000010', '000015', '000016', '000300', '000688', '000852', '000905', '000922', '000932', '000985',
 ]
 
+/**
+ * 指数代码判定（工具门禁用，v0.19.10）。
+ *
+ * 数据源与口径只覆盖 A 股个股日线，工具描述也写明"A 股指数不背书"——此前只有
+ * 文档边界没有执行层，session-e9670ee3 实测模型用 TDX 的上证指数别名 999999
+ * 写 verdict，门禁按 6 位格式放行并签了收据。这里把边界落到执行层：
+ *
+ * - 999999：TDX 上证指数别名，任何前缀下都判指数；
+ * - 399xxx：深证指数专用段（CR-D02：A 股个股没有 399 开头）；
+ * - 880xxx/881xxx：通达信板块指数段；
+ * - 裸 000xxx：只有已知指数头号段拒绝（000001 既是上证指数也是平安银行，
+ *   按号无法判断，放行交给数据层）；
+ * - sh000xxx：沪市 000 段只用于指数系列（沪市个股是 6xxxxx）；sz000xxx 是
+ *   深市主板个股，放行。
+ */
+export function isIndexSymbol(raw) {
+  if (typeof raw !== 'string') return false
+  const value = raw.trim().toLowerCase()
+  const match = /^(sh|sz|bj)?(\d{6})$/.exec(value)
+  if (!match) return false
+  const [, prefix, code] = match
+  if (code === '999999') return true
+  if (code.startsWith('399') || code.startsWith('880') || code.startsWith('881')) return true
+  if (code.startsWith('000')) {
+    if (prefix === 'sh') return true
+    if (!prefix) return INDEX_HEAD_CODES.includes(code)
+    return false
+  }
+  return false
+}
+
 /** 去掉指数号段后再判有没有个股代码（399 段、z/h 前缀写法、具名指数头号）。 */
 export function stripIndexCodes(text) {
   if (typeof text !== 'string') return ''

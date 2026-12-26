@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatFailures, formatSteer, formatToolBlock } from '../src/feedback.js'
+import { formatComposed, formatFailures, formatSteer, formatToolBlock } from '../src/feedback.js'
 
 const failures = [
   {
@@ -161,4 +161,14 @@ test('section 模式的工具阻断文案要求逐字嵌入而不是整文替换
   assert.match(text, /逐字嵌入/)
   assert.match(text, /块附末尾/)
   assert.doesNotMatch(text, /全文原样作为最终答复/)
+})
+
+test('COMPOSED 文案明说：bash/编辑器处理文本会导致收据失配硬停（session-e9670ee3）', () => {
+  const text = formatComposed({
+    receipt_id: 'fb945722-1111-2222-3333-444444444444',
+    canonical_answer: '正文。\n\n---\n\n> **📎 Caliper 校验附注（PASS）**',
+  })
+  assert.match(text, /fb945722/)
+  assert.match(text, /bash/)
+  assert.match(text, /硬停/)
 })

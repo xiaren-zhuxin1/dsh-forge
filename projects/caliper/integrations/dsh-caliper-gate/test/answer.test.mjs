@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { answerSha256, classifyQuestionDomain, hasFinancialNumbers, hasStockDirection, lastAssistantText, lastUserText, looksCnEquityFinancial, looksFinancial, looksForeignFinancial, looksMarketFinancial, normalizeAnswer, stripVerifiedBlocks } from '../src/answer.js'
+import { answerSha256, classifyQuestionDomain, hasFinancialNumbers, hasStockDirection, isIndexSymbol, lastAssistantText, lastUserText, looksCnEquityFinancial, looksFinancial, looksForeignFinancial, looksMarketFinancial, normalizeAnswer, stripVerifiedBlocks } from '../src/answer.js'
 
 test('答案规范化与 Python 侧一致', () => {
   assert.equal(normalizeAnswer('  a  \r\nb\t\r\n'), 'a\nb')
@@ -177,6 +177,28 @@ test('stripVerifiedBlocks：v5 section 块（整块 blockquote）同样整体剥
   assert.doesNotMatch(stripped, /看多/)
   assert.doesNotMatch(stripped, /603738/)
   assert.match(stripped, /正文结论/)
+})
+
+test('isIndexSymbol：指数段判指数，个股段放行（session-e9670ee3 的 999999 缺口）', () => {
+  // 指数：TDX 上证别名 / 深证指数段 / 通达信板块 / 已知指数头号段 / sh000 系列
+  assert.equal(isIndexSymbol('999999'), true)
+  assert.equal(isIndexSymbol('sh999999'), true)
+  assert.equal(isIndexSymbol('399001'), true)
+  assert.equal(isIndexSymbol('880001'), true)
+  assert.equal(isIndexSymbol('881101'), true)
+  assert.equal(isIndexSymbol('000300'), true)
+  assert.equal(isIndexSymbol('000015'), true)
+  assert.equal(isIndexSymbol('sh000001'), true)
+  // 个股：深市主板 000 / 沪市 60 / 创业板 30 / 科创 68 / 平安银行歧义码
+  assert.equal(isIndexSymbol('000001'), false)
+  assert.equal(isIndexSymbol('sz000001'), false)
+  assert.equal(isIndexSymbol('600519'), false)
+  assert.equal(isIndexSymbol('300750'), false)
+  assert.equal(isIndexSymbol('688023'), false)
+  // 非法形态一律不判指数
+  assert.equal(isIndexSymbol('60051'), false)
+  assert.equal(isIndexSymbol('abc123'), false)
+  assert.equal(isIndexSymbol(null), false)
 })
 
 test('hasStockDirection：块内的方向标签不算模型方向结论，块外才算', () => {

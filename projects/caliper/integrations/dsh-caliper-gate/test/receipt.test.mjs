@@ -36,3 +36,17 @@ test('按会话清理收据', () => {
   assert.equal(store.get('s1', 'a'), null)
   assert.equal(store.get('s2', 'b').status, 'PASS')
 })
+
+test('latestForTurn：取本回合最近签发的收据，不看哈希（点名改字根因用）', () => {
+  const store = createReceiptStore()
+  const first = store.issue({ sessionId: 's1', turn: 2, answer: '成品A', status: 'PASS', failures: [] })
+  const second = store.issue({ sessionId: 's1', turn: 2, answer: '成品B', status: 'PASS', failures: [] })
+  store.issue({ sessionId: 's1', turn: 3, answer: '下一回合', status: 'PASS', failures: [] })
+  store.issue({ sessionId: 's2', turn: 2, answer: '别的会话', status: 'PASS', failures: [] })
+
+  const latest = store.latestForTurn('s1', 2)
+  assert.equal(latest.id, second.id)
+  assert.notEqual(latest.id, first.id)
+  assert.equal(store.latestForTurn('s1', 99), null)
+  assert.equal(store.latestForTurn('s9', 2), null)
+})

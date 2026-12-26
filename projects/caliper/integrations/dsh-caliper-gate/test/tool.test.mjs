@@ -1007,6 +1007,39 @@ test('asof 过期：给出「补数 / 带披露交付 / 改配置」三条出路
   )
 })
 
+test('指数代码直接拒绝：不进校验流程，指回直接答复+披露（session-e9670ee3 的 999999）', async () => {
+  const { workspace, tool } = toolOf()
+  // asof 不写死：本用例断言的是指数拒绝，不该被时效窗口的时间炸弹影响
+  const recentAsof = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)
+  await assert.rejects(
+    () => tool.definition.execute(
+      { answer: '复盘正文', verdict: { claims: [] }, symbol: '999999', asof: recentAsof },
+      exec(workspace),
+    ),
+    (error) => {
+      assert.equal(error.code, 'INDEX_SYMBOL')
+      assert.match(error.message, /指数代码，不在校验范围/)
+      assert.match(error.hint, /不签收据/)
+      assert.match(error.hint, /未经独立复核/)
+      return true
+    },
+  )
+})
+
+test('指数拒绝的反馈按参数问题处理：不计入答复重试', async () => {
+  const { tool } = toolOf()
+  const result = {
+    isError: true,
+    content: [{ type: 'text', text: 'Error: symbol 999999 是指数代码，不在校验范围：本工具只签 A 股个股日线结论' }],
+  }
+  const decision = await tool.postExecute({ name: 'caliper_check', arguments: {} }, result, () => Promise.resolve({ kind: 'accept' }))
+  assert.equal(decision.kind, 'accept')
+  const text = decision.content[0].text
+  assert.match(text, /不计入答复重试/)
+  assert.match(text, /直接回答用户的问题/)
+  assert.match(text, /不要用指数代码伪造个股 verdict/)
+})
+
 test('参数失败的反馈不计入答复重试，并明确说清下一步', async () => {
   const { tool } = toolOf()
   const result = {

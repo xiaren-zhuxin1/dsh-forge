@@ -60,6 +60,32 @@ test('无法读取最终答复时失败关闭', async () => {
   assert.doesNotMatch(agent.steered[0].content[0].text, /SHA-256/)
 })
 
+test('COMPOSED 后改动成品文本：点名收据还在、是你改了字（RECEIPT_MUTATED）', async () => {
+  const events = []
+  const { gate, receipts, workspace } = makeGate({
+    maxAttempts: 5,
+    appendAudit: (_file, payload) => { events.push(payload); return Promise.resolve() },
+  })
+  receipts.issue({
+    sessionId: 'session-1',
+    workspace,
+    turn: 1,
+    answer: '正文。\n\n---\n\n> **📎 Caliper 校验附注（PASS）**\n>\n> 由 caliper render v5 生成',
+    status: 'PASS',
+    failures: [],
+  })
+  // 模型在 COMPOSED 之后用 bash 清理/润色，最终消息与成品答复不再一致
+  const agent = createAgent('正文。\n\n---\n\n> **📎 Caliper 校验附注（PASS）**\n>\n> 由 caliper render v5 生成\n\n（补充说明：以上已清理占位符。）')
+  await gate({ agent, turn: 1, signal: signal() })
+  assert.equal(agent.steered.length, 1)
+  const text = agent.steered[0].content[0].text
+  assert.match(text, /已签发过收据/)
+  assert.match(text, /改动了文本/)
+  assert.match(text, /一字不动/)
+  const last = events[events.length - 1]
+  assert.equal(last.status, 'RECEIPT_MUTATED')
+})
+
 test('未激活项目不因答复不可读而拦截', async () => {
   const { gate } = makeGate({ maxAttempts: 3, workspace: tempWorkspace(false) })
   const agent = createAgent('', {
