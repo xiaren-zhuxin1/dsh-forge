@@ -55,14 +55,14 @@ export function formatToolBlock({
   const body = list.length > 0 ? `\n${formatFailures(list)}` : ''
   const binding = canonicalAnswer
     ? sectionMode
-      ? `\n\n最终答复必须原样包含以下已校验事实块（逐字嵌入、一字不改；块外正常回答用户问题${expectedHash ? `，块 SHA-256 ${expectedHash}` : ''}）：\n<canonical_answer>\n${String(canonicalAnswer).trimEnd()}\n</canonical_answer>`
+      ? `\n\n最终答复必须以下列已校验附注块结尾（逐字嵌入、一字不改；结论在正文，块附末尾，正文与块之间用 --- 分隔${expectedHash ? `，块 SHA-256 ${expectedHash}` : ''}）：\n<canonical_answer>\n${String(canonicalAnswer).trimEnd()}\n</canonical_answer>`
       : `\n\n最终答复必须与以下 caliper render 产物规范化后一致${expectedHash ? `（SHA-256 ${expectedHash}）` : ''}：\n<canonical_answer>\n${String(canonicalAnswer).trimEnd()}\n</canonical_answer>`
     : ''
   const tail = observe
     ? ''
-    : canonicalAnswer
+      : canonicalAnswer
       ? sectionMode
-        ? `\n请把上面的已校验事实块逐字嵌入最终答复，块外直接回答用户的问题（未经校验的推断写明「以下未经校验」），然后重新调用 ${toolName}；不要摘要、改写或删减该块。`
+        ? `\n请把该块附在最终答复末尾（正文保持结论先行，不要复述块内内容），然后重新调用 ${toolName}；不要摘要、改写或删减该块。`
         : `\n请把 canonical_answer 的全文原样作为最终答复，并重新调用 ${toolName}；不要摘要、改写、追加说明或删除段落。`
       : `\n请修改 verdict/data 后重新调用 ${toolName}；不要改写最终答复来绕过校验。PASS 前该工具结果视为失败。`
   return `${head}${body}${binding}${overLimit}${tail}`
@@ -118,7 +118,7 @@ export function formatComposed(value) {
   const canonical = typeof value?.canonical_answer === 'string' ? value.canonical_answer : ''
   return [
     `Caliper ANSWER_COMPOSED${receipt} · 收据已签发`,
-    '已把校验附注块嵌入你 answer 里的 {{caliper_block}} 占位符，收据绑定下面这份成品答复。请把它原样作为最终答复发出，不要改写、摘要或追加说明：',
+    '校验附注块已附在成品答复末尾（你的正文在前、块在后，占位符已移除），收据绑定下面这份成品答复。请把它原样作为最终答复发出，不要改写、摘要或在末尾追加说明：',
     '',
     canonical,
   ].join('\n').trim()

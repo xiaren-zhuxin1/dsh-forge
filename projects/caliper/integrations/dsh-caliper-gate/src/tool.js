@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { answerSha256, lastUserText } from './answer.js'
 import { answerBindingFailure, answerContainsSection, answersEqual, composeSectionAnswer, hasBlockPlaceholder, sectionBindingFailure } from './binding.js'
 import { failureSummary, formatComposed, formatResult, formatRewritten, formatToolBlock } from './feedback.js'
@@ -402,7 +403,7 @@ function reportSummary(status, failures) {
 
 function toolDescription(name, answerBinding, dataMode, allowDataPath, maxAsOfAgeDays) {
   const binding = answerBinding === 'section'
-    ? `answer 必须原样包含 caliper render 返回的已校验事实块（逐字嵌入）；块外正常回答用户问题，未经校验的推断写明「以下未经校验」。推荐一次过：在 answer 里要放块的位置写占位符 {{caliper_block}}，工具会自动嵌入渲染好的块、签发绑定成品答复的收据，并返回 canonical_answer（成品全文），原样发出即可，无需二次调用。也可自行嵌块；缺块或改块时工具返回 ANSWER_MISMATCH 与 canonical 块，嵌入后重试。`
+    ? `answer 必须以 caliper render 返回的已校验附注块结尾（结论先行：正文在前回答用户问题，块附末尾，中间 --- 分隔；未经校验的推断写明「以下未经校验」）。推荐一次过：在 answer 正文末尾写占位符 {{caliper_block}}，工具会把渲染好的块附到最后、签发绑定成品答复的收据，并返回 canonical_answer（成品全文），原样发出即可，无需二次调用。也可自行嵌块；块不在末尾或缺块时工具返回 ANSWER_MISMATCH 与 canonical 块，按其修正后重试。`
     : answerBinding === 'render'
       ? `answer 必须与 caliper render 的产物规范化后一致；不一致时工具会返回 canonical_answer 和期望哈希，按该文本重试。`
       : answerBinding === 'render-once'
@@ -673,6 +674,8 @@ export function createCaliperTool({ config, runtime, receipts, resolveWorkspace,
       const renderBound = config.answerBinding === 'render' || config.answerBinding === 'render-once' || config.answerBinding === 'section'
       const renderOnce = config.answerBinding === 'render-once'
       const sectionMode = config.answerBinding === 'section'
+      // section 模式预占收据号：render 之前 mint，先写进附注块，签发时复用。
+      const sectionReceiptId = sectionMode ? randomUUID() : null
       let canonicalAnswer = null
       let expectedHash = null
       let composedAnswer = null
@@ -688,6 +691,14 @@ export function createCaliperTool({ config, runtime, receipts, resolveWorkspace,
             '--verdict', finalVerdictPath,
             '--data', finalDataPath,
             ...(withProvenance ? ['--provenance'] : []),
+            ...(sectionMode
+              ? [
+                  '--mode', 'section',
+                  '--source', parsed.hasDataPath ? '指定数据包' : '插件取数构建',
+                  // 预占式收据：id 先进附注块，签发时复用同一 id，答复与台账对得上。
+                  '--receipt', sectionReceiptId,
+                ]
+              : []),
             '-o', renderedPath,
           ])
           return runCommandImpl(renderInvocation.command, renderInvocation.args, {
@@ -722,12 +733,12 @@ export function createCaliperTool({ config, runtime, receipts, resolveWorkspace,
             composedAnswer = composeSectionAnswer(parsed.answer, canonicalAnswer)
           } else if (!answerContainsSection(parsed.answer, canonicalAnswer)) {
             return applyResult({
-              status: 'ANSWER_MISMATCH',
-              receipt_id: null,
-              answer_sha256: answerSha256(parsed.answer),
-              expected_answer_sha256: expectedHash,
-              canonical_answer: canonicalAnswer,
-              summary: 'ANSWER_MISMATCH · 最终答复未原样包含 caliper render 的已校验事实块',
+            status: 'ANSWER_MISMATCH',
+            receipt_id: null,
+            answer_sha256: answerSha256(parsed.answer),
+            expected_answer_sha256: expectedHash,
+            canonical_answer: canonicalAnswer,
+            summary: 'ANSWER_MISMATCH · 最终答复未以 caliper render 的已校验附注块结尾（结论先行、块附末尾）',
               failures: [sectionBindingFailure(canonicalAnswer, parsed.answer)],
               degraded_allowed: false,
             }, { binding: 'section', data_source: parsed.hasDataPath ? 'path' : 'build' })
@@ -752,6 +763,7 @@ export function createCaliperTool({ config, runtime, receipts, resolveWorkspace,
       let receipt = null
       if (allowed) {
         receipt = receipts.issue({
+          id: sectionMode ? sectionReceiptId : undefined,
           sessionId,
           workspace,
           turn,
@@ -786,7 +798,7 @@ export function createCaliperTool({ config, runtime, receipts, resolveWorkspace,
           answer_sha256: answerSha256(composedAnswer),
           expected_answer_sha256: answerSha256(composedAnswer),
           canonical_answer: composedAnswer,
-          summary: 'ANSWER_COMPOSED · 已把校验附注块嵌入占位符，收据绑定成品答复；请将 canonical_answer 原样作为最终答复发出',
+          summary: 'ANSWER_COMPOSED · 已把校验附注块附在答复末尾（占位符已移除，正文在前、块在后），收据绑定成品答复；请将 canonical_answer 原样作为最终答复发出',
           failures: [],
           degraded_allowed: status === 'DEGRADED' && allowDegraded,
         }, {

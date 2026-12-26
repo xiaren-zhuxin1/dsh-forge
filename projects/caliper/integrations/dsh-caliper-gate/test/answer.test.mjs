@@ -157,6 +157,28 @@ test('stripVerifiedBlocks：移除 PASS/REFUSED 校验附注块，保留块外�
   assert.equal(stripVerifiedBlocks(`前\n${refused}\n后`).replace(/\s/g, ''), '前后')
 })
 
+test('stripVerifiedBlocks：v5 section 块（整块 blockquote）同样整体剥离', () => {
+  const sectionBlock = [
+    '> **📎 Caliper 校验附注（PASS · 1 条警告）**',
+    '>',
+    '> 本区由 caliper 程序生成，固定附在答复末尾，与上文正文分离：结论与事实已确定性复算，标「模型提案/模型原文」的内容未经校验。',
+    '> 数据：插件取数构建 · 口径：A 股个股日线（cn_equity） · 基准日：2026-12-04',
+    '>',
+    '> 结论：**看多 603738** · 置信度 70% · 周期 5 个交易日（由已验证契约编译）',
+    '>',
+    '> | 断言（已复算） | 结果 | 数据出处 |',
+    '> | --- | --- | --- |',
+    '> | 收盘价站上 20 日均线 | ✓ 25.98 > 24.10 CNY | close@2026-12-04 · ma20@2026-12-04 |',
+    '>',
+    '> 由 caliper render v5 生成',
+  ].join('\n')
+  const stripped = stripVerifiedBlocks(`正文结论。\n\n---\n\n${sectionBlock}`)
+  assert.doesNotMatch(stripped, /校验附注/)
+  assert.doesNotMatch(stripped, /看多/)
+  assert.doesNotMatch(stripped, /603738/)
+  assert.match(stripped, /正文结论/)
+})
+
 test('hasStockDirection：块内的方向标签不算模型方向结论，块外才算', () => {
   assert.equal(hasStockDirection(`今日大盘复盘，沪指跌 0.50%。\n\n${SAMPLE_BLOCK}`), false)
   assert.equal(hasStockDirection(`603738 看空。\n\n${SAMPLE_BLOCK}`), true)

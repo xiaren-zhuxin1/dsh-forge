@@ -20,7 +20,9 @@ export function createReceiptStore(options = {}) {
       prune()
       const hash = answerSha256(input.answer)
       const record = {
-        id: randomUUID(),
+        // 允许预占式签发：tool 层在 render 之前 mint 出 id 写进附注块，
+        // issue 时用同一个 id，保证"答复里看到的收据号"与收据台账一致。
+        id: typeof input.id === 'string' && input.id ? input.id : randomUUID(),
         sessionId: String(input.sessionId),
         turn: Number.isInteger(input.turn) && input.turn > 0 ? input.turn : null,
         workspace: typeof input.workspace === 'string' ? input.workspace : null,

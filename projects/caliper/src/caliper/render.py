@@ -59,6 +59,16 @@ _OP_LABELS = {
     "between": "between",
 }
 
+#: 紧凑版式用的比较符号（v5 section 渲染专用）。
+_OP_SYMBOLS = {
+    "gt": ">",
+    "ge": "≥",
+    "lt": "<",
+    "le": "≤",
+    "eq": "=",
+    "neq": "≠",
+    "between": "∈",
+}
 
 def _fmt_expr(expr: Expr) -> str:
     if expr.fn == "ratio":
@@ -116,6 +126,83 @@ def _fmt_failure(failure: GateFailure) -> str:
     return f"- {marker} `{failure.rule_id}` {where}：{failure.hint}"
 
 
+def _fmt_failure_compact(failure: GateFailure) -> str:
+    """紧凑失败行：hint 截到 160 字符，给 section 附注块的异常区用。"""
+    marker = "BLOCK" if failure.severity.value == "block" else "WARN"
+    where = f"claim[{failure.claim_idx}]" if failure.claim_idx is not None else "全局"
+    hint = " ".join(str(failure.hint).split())
+    if len(hint) > 160:
+        hint = hint[:159] + "…"
+    return f"- {marker} `{failure.rule_id}` {where}：{hint}"
+
+
+def _fmt_compact_number(value: float | None, unit: str | None = None) -> str:
+    """人类友好的紧凑数字：CNY 大额折「亿/万」，其余沿用 6g。
+
+    纯展示层约定（固定映射，同输入同输出）；参与校验的数值不变。
+    """
+    if value is None:
+        return "null"
+    number = float(value)
+    if unit in ("CNY", "元"):
+        magnitude = abs(number)
+        if magnitude >= 1e8:
+            return f"{number / 1e8:.2f}亿"
+        if magnitude >= 1e4:
+            return f"{number / 1e4:.1f}万"
+    return _fmt_number(number)
+
+
+def _fmt_cell(text: str | None) -> str:
+    """表格单元格安全化：压成单行、转义竖线、空值给占位符。"""
+    value = " ".join(str(text or "").split()).replace("|", "\\|")
+    return value or "—"
+
+
+def _fmt_result_cell(assertion: Assertion, detail: dict | None) -> str:
+    """复算结果列：✓/✗ + 物化数值比较，表达式语法不进正文。"""
+    if detail is None:
+        return "⚠ 无复算快照"
+    symbol = _OP_SYMBOLS.get(assertion.op, assertion.op)
+    lhs = _fmt_compact_number(detail.get("lhs"), assertion.unit)
+    if assertion.op == "between":
+        rhs = (
+            f"[{_fmt_compact_number(detail.get('rhs'), assertion.unit)}, "
+            f"{_fmt_compact_number(detail.get('rhs_high'), assertion.unit)}]"
+        )
+    else:
+        rhs = _fmt_compact_number(detail.get("rhs"), assertion.unit)
+    cell = f"{lhs} {symbol} {rhs}"
+    if assertion.unit:
+        cell += f" {assertion.unit}"
+    return ("✓ " if detail.get("ok") else "✗ ") + cell
+
+
+def _fmt_evidence_cell(claim, assertion: Assertion | None = None, asof_default=None) -> str:
+    """数据出处列：数值证据 field@asof、引用证据 doc_id、断言表达式字段，去重保序。
+
+    结果列里每个物化数值都必须能在这里找回出处——模型只声明了部分 evidence
+    （如 close > ma20 只给了 close），断言表达式里的其余字段由这里补全。
+    """
+    parts: list[str] = []
+    for evidence in claim.evidence:
+        if evidence.kind == "numeric":
+            asof = evidence.asof.isoformat() if evidence.asof is not None else "?"
+            parts.append(f"{evidence.field}@{asof}")
+        elif evidence.doc_id:
+            parts.append(str(evidence.doc_id))
+    if assertion is not None:
+        for operand in (assertion.lhs, assertion.rhs):
+            if isinstance(operand, Expr) and operand.field:
+                asof = (operand.asof or asof_default)
+                parts.append(f"{operand.field}@{asof.isoformat() if asof else '?'}")
+    unique: list[str] = []
+    for item in parts:
+        if item not in unique:
+            unique.append(item)
+    return " · ".join(unique)
+
+
 def _compiled_conclusion(report: Report) -> list[str]:
     """结论区由确定性字段编译，不再使用模型写的 summary。
 
@@ -142,6 +229,132 @@ def _compiled_conclusion(report: Report) -> list[str]:
         "> 本段由程序从契约字段编译，非模型自由文本。模型的自然语言判断见文末隔离区。",
         "",
     ]
+
+
+def render_report_section(
+    report: Report, *, source: str | None = None, receipt_id: str | None = None
+) -> str:
+    """section 模式的紧凑校验附注块（答复版式 v5）。
+
+    两区契约：正文区在前（模型写，回答用户的问题，含「以下未经校验」披露），
+    本块由 caliper 程序生成、固定附在答复末尾（binding 层在块前加 --- 分隔线）。
+
+    与 render_report（full，供 render-once 使用）的版式差异：
+
+    * 结论只保留一行编译头，不再把「标的/方向/置信度」重复两遍；
+    * 已校验事实改为三列表格，``last(x) > y`` 这类表达式语法不进正文；
+    * 模型自由文本（summary/chat_note/方法论）不再隔离复述——section 模式下
+      正文区本身就是模型判断，块内复读只会让同一结论出现三遍；
+    * 失效条件保留一行（标「模型原文」），交易计划一行（标「模型提案」）。
+
+    视觉分层：整块包 blockquote（渲染器灰阶显示，天然次于正文结论），不用
+    HTML/style 着色——内联样式在严格渲染器会被剥离，最坏情况把标签原文
+    吐进答复，污染逐字绑定与审计哈希。
+
+    REFUSED 仍走 render_report：工具层不会把拒绝稿交付给用户，这里只是兜底。
+    """
+    if report.status is Status.REFUSED:
+        return render_report(report)
+
+    warning_count = sum(
+        1 for failure in report.failures if failure.severity.value != "block"
+    )
+    if report.status is Status.DEGRADED:
+        title = "📎 Caliper 校验附注（DEGRADED · 方向已归零）"
+    elif warning_count:
+        title = f"📎 Caliper 校验附注（PASS · {warning_count} 条警告）"
+    else:
+        title = "📎 Caliper 校验附注（PASS）"
+
+    verdict = report.verdict
+    direction = _DIRECTION_LABELS.get(verdict.direction, verdict.direction)
+    horizon = _fmt_model_text(verdict.horizon)
+    if report.status is Status.DEGRADED:
+        head = (
+            f"结论：不给方向（DEGRADED，方向已归零）· {verdict.symbol} · 周期 {horizon}"
+        )
+    elif verdict.direction == "no_call":
+        head = (
+            f"结论：不给方向（no_call）· {verdict.symbol} · 周期 {horizon}"
+            f"（仅列可复算事实）"
+        )
+    else:
+        head = (
+            f"结论：**{direction} {verdict.symbol}** · 置信度 {verdict.confidence:.0%}"
+            f" · 周期 {horizon}（由已验证契约编译）"
+        )
+
+    meta = (
+        f"> 数据：{source or '本回合构建数据包'} · 口径：A 股个股日线（cn_equity）"
+        f" · 基准日：{verdict.asof.isoformat()}"
+    )
+    if receipt_id:
+        meta += f" · receipt {receipt_id[:8]}"
+    lines: list[str] = [
+        f"> **{title}**",
+        ">",
+        "> 本区由 caliper 程序生成，固定附在答复末尾，与上文正文分离："
+        "结论与事实已确定性复算，标「模型提案/模型原文」的内容未经校验。",
+        meta,
+        ">",
+        f"> {head}",
+        ">",
+    ]
+
+    effective = report.materialized or report.verdict
+    snapshots = {item.get("claim_idx"): item for item in report.assertions}
+    if effective.claims:
+        lines.append("> | 断言（已复算） | 结果 | 数据出处 |")
+        lines.append("> | --- | --- | --- |")
+        for index, claim in enumerate(effective.claims, start=1):
+            detail = snapshots.get(index - 1)
+            statement = claim.statement or describe_assertion(claim.assertion)
+            lines.append(
+                f"> | {_fmt_cell(statement)} "
+                f"| {_fmt_cell(_fmt_result_cell(claim.assertion, detail))} "
+                f"| {_fmt_cell(_fmt_evidence_cell(claim, claim.assertion, verdict.asof))} |"
+            )
+    else:
+        lines.append("> - 没有可渲染的 claim。")
+    lines.append(">")
+
+    plan = report.verdict.plan
+    if plan is not None:
+        rr = plan.reward_risk
+        ratio = f"赔付比 1:{rr:.2f}" if rr is not None else "赔付比无法计算（风险 ≤ 0）"
+        lines.append(
+            f"> 交易计划（模型提案，程序已校验排序并计算赔付比）："
+            f"买入 {plan.buy_low:g}~{plan.buy_high:g}（中值 {plan.entry_mid:g}）"
+            f" · 止损 {plan.stop:g} · 目标 {plan.target:g} · {ratio}"
+        )
+        lines.append(">")
+
+    invalidation = _fmt_model_text(report.verdict.invalidation)
+    if invalidation:
+        lines.extend([f"> 失效条件（模型原文）：{invalidation}", ">"])
+
+    failures = report.failures
+    if report.status is Status.DEGRADED:
+        if failures:
+            lines.append(f"> 未通过项 {len(failures)} 条：")
+            lines.extend(f"> {_fmt_failure_compact(failure)}" for failure in failures)
+            lines.append(">")
+    elif failures:
+        lines.append(f"> 警告 {warning_count} 条（未拦截）：")
+        lines.extend(
+            f"> {_fmt_failure_compact(failure)}"
+            for failure in failures
+            if failure.severity.value != "block"
+        )
+        lines.append(">")
+
+    if verdict.data_gaps:
+        lines.append("> 数据缺口：")
+        lines.extend(f"> - {_fmt_model_text(gap)}" for gap in verdict.data_gaps)
+        lines.append(">")
+
+    lines.append("> 由 caliper render v5 生成")
+    return "\n".join(lines).strip() + "\n"
 
 
 def _compile_free_text(text: str, verdict) -> tuple[list[str], int]:

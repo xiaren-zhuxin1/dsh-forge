@@ -8,7 +8,7 @@ from pathlib import Path
 from caliper import cli
 from caliper.pipeline import Status, verify
 from caliper.registry import Registry
-from caliper.render import answer_sha256, normalize_answer, render_report
+from caliper.render import answer_sha256, normalize_answer, render_report, render_report_section
 from caliper.schema import Verdict
 from caliper.view import SeriesView
 
@@ -153,6 +153,81 @@ def test_render_cli_accepts_provenance(tmp_path):
 
 def test_normalize_answer_ignores_line_endings_and_trailing_spaces():
     assert normalize_answer("a\r\n b  \r\n\r\n") == "a\n b"
+
+
+def test_section_render_pass_subdued_block():
+    """v5 两区版式：块固定附末尾、结论先行、无隔离区、表达式语法不进正文。"""
+    verdict, data = _inputs()
+    report = _report(verdict, data)
+    assert report.status is Status.PASS
+
+    text = render_report_section(report)
+
+    assert text.startswith("> **📎 Caliper 校验附注（PASS")
+    assert "结论：**看多 sh603738**" in text
+    assert "## 模型判断" not in text
+    assert "sum(" not in text and "last(" not in text
+    assert "> | 断言（已复算） | 结果 | 数据出处 |" in text
+    assert "2.50亿" in text
+    assert "失效条件（模型原文）" in text
+    assert "WARN" in text
+    assert text.rstrip().endswith("> 由 caliper render v5 生成")
+    assert answer_sha256(text) == answer_sha256(text + "\r\n  ")
+
+
+def test_section_render_degraded_withholds_direction():
+    verdict, data = _inputs()
+    verdict.claims[1].evidence[0].value = 9.99
+    report = _report(verdict, data)
+    assert report.status is Status.DEGRADED
+
+    text = render_report_section(report)
+
+    assert text.startswith("> **📎 Caliper 校验附注（DEGRADED")
+    assert "不给方向" in text
+    assert "看多" not in text
+    assert "未通过项" in text
+
+
+def test_render_cli_section_mode(tmp_path):
+    verdict, data = _inputs()
+    verdict_path = tmp_path / "verdict.json"
+    data_path = tmp_path / "data.json"
+    out_path = tmp_path / "answer.md"
+    verdict_path.write_text(
+        json.dumps(verdict.model_dump(mode="json"), ensure_ascii=False), encoding="utf-8"
+    )
+    data_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    code = cli.main(
+        [
+            "render",
+            "--verdict",
+            str(verdict_path),
+            "--data",
+            str(data_path),
+            "--mode",
+            "section",
+            "--source",
+            "TDX 日线",
+            "-o",
+            str(out_path),
+        ]
+    )
+
+    assert code == 0
+    text = out_path.read_text(encoding="utf-8")
+    assert "📎 Caliper 校验附注（PASS" in text
+    assert "TDX 日线" in text
+
+
+def test_section_render_receipt_in_meta_line():
+    verdict, data = _inputs()
+    report = _report(verdict, data)
+
+    text = render_report_section(report, receipt_id="9f2c1a4b-1234-5678-90ab-cdef00000000")
+
+    assert "receipt 9f2c1a4b" in text
 
 
 def test_conclusion_is_compiled_and_summary_quarantined():

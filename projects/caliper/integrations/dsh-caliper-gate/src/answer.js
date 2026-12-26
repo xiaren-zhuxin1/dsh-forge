@@ -61,7 +61,10 @@ const CLAUSE_NEGATION = /(?:不|别|勿|切忌|禁止|避免|不做|不给|不�
 const CLAUSE_PERMISSION = /(?:可以|可|能|建议|不妨|值得)/
 
 
-const VERIFIED_BLOCK = /^# (?:校验附注（[^\n]*）|金融结论：已拒绝（REFUSED）)[\s\S]*?^由 caliper render v3 生成[^\n]*$/gm
+// 校验附注块的两种版式都要能整体剥离（路由/域判定只看块外正文）：
+// - v3/v4 full 渲染：`# 校验附注（…）` / `# 金融结论：已拒绝（REFUSED）` + v3/v4 footer；
+// - v5 section 渲染：整块 blockquote，`> **📎 Caliper 校验附注（…）**` + v5 footer。
+const VERIFIED_BLOCK = /^>?\s*(?:#{1,3}\s*)?(?:\*\*)?\s*(?:📎\s*)?(?:Caliper\s*)?(?:校验附注（[^\n]*）|金融结论：已拒绝（REFUSED）)(?:\*\*)?\s*[\s\S]*?^>?\s*由 caliper render v\d 生成[^\n]*$/gm
 
 export function stripVerifiedBlocks(text) {
   if (typeof text !== 'string') return ''

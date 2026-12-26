@@ -74,11 +74,17 @@ test('questionMismatch：非金融泛问不拦（问路、写代码）', () => {
   assert.equal(questionMismatch('帮我写个正则', '603738'), false)
 })
 
+// asof 不能写死：硬编码日期会随日历推进跌出 maxAsOfAgeDays 时效窗口
+// （原 '2026-12-07' 在 2026-12-26 起全部误报 ASOF_STALE）。用最近交易日。
+function recentAsof() {
+  return new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)
+}
+
 test('R101：泛问 + 传 symbol → 工具直接拒绝', async () => {
   const { tool } = setup()
   await assert.rejects(
     () => tool.definition.execute(
-      { answer: 'x', verdict: {}, symbol: '603738', asof: '2026-12-07' },
+      { answer: 'x', verdict: {}, symbol: '603738', asof: recentAsof() },
       execWith('盘中分析'),
     ),
     /R101/,
@@ -88,7 +94,7 @@ test('R101：泛问 + 传 symbol → 工具直接拒绝', async () => {
 test('R101：提问含代码 → 正常通过校验流程', async () => {
   const { tool } = setup()
   const value = await tool.definition.execute(
-    { answer: 'x', verdict: {}, symbol: '603738', asof: '2026-12-07' },
+    { answer: 'x', verdict: {}, symbol: '603738', asof: recentAsof() },
     execWith('603738 怎么样'),
   )
   assert.equal(value.status, 'PASS')
@@ -100,7 +106,7 @@ test('R101：假 runner 不向仓库写任何相对路径产物', async () => {
   const before = new Set(fs.readdirSync(cwd))
   const { tool } = setup()
   await tool.definition.execute(
-    { answer: 'x', verdict: {}, symbol: '603738', asof: '2026-12-07' },
+    { answer: 'x', verdict: {}, symbol: '603738', asof: recentAsof() },
     execWith('603738 怎么样'),
   )
   const added = fs.readdirSync(cwd).filter((entry) => !before.has(entry))

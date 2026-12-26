@@ -698,8 +698,8 @@ test('旧 render 模式仍保持 ANSWER_MISMATCH + 不签发收据（向后兼�
   assert.equal(receipts.get('s1', '我自己改写的答复'), null)
 })
 
-test('section：答复原样包含已校验事实块时签发绑定全文的收据', async () => {
-  const answer = '大盘今天普跌。\n\ncanonical answer\n\n以上块外为模型陈述，以下未经校验。'
+test('section：答复以校验附注块结尾时签发绑定全文的收据', async () => {
+  const answer = '大盘今天普跌。\n\n以上为正文，以下未经校验。\n\n---\n\ncanonical answer'
   const { tool, receipts } = setup({ answerBinding: 'section' })
   const value = await tool.definition.execute(
     { answer, verdict: {}, data_path: 'data.json' },
@@ -744,7 +744,7 @@ test('section：改动块内一个字也算缺块', async () => {
 
 test('section：规范化后包含即可，行尾差异不影响', async () => {
   const { tool, receipts } = setup({ answerBinding: 'section' })
-  const answer = '回答。\r\n\r\ncanonical answer  \r\n\r\n结尾。'
+  const answer = '回答。\r\n\r\n正文结尾。\r\n\r\ncanonical answer  \r\n'
   const value = await tool.definition.execute(
     { answer, verdict: {}, data_path: 'data.json' },
     execContext(),
@@ -767,7 +767,7 @@ test('section：同回合相同全文复用收据', async () => {
     return { ok: true, code: 0 }
   }
   const { tool } = setup({ answerBinding: 'section', runner })
-  const answer = '回答。\n\ncanonical answer\n\n结尾。'
+  const answer = '回答。\n\n正文。\n\n---\n\ncanonical answer'
   const first = await tool.definition.execute({ answer, verdict: {}, data_path: 'data.json' }, execContext())
   const second = await tool.definition.execute({ answer, verdict: {}, data_path: 'data.json' }, execContext())
   assert.equal(calls.filter(item => item === 'verify').length, 1)
@@ -776,12 +776,23 @@ test('section：同回合相同全文复用收据', async () => {
 })
 
 test('section：占位符一次过 → ANSWER_COMPOSED，收据绑定成品答复', async () => {
-  const { tool, receipts } = setup({ answerBinding: 'section' })
+  const renderCalls = []
+  const runner = async (command, args) => {
+    const base = runnerFor('PASS')
+    if (args[0] === 'render') renderCalls.push(args)
+    return base(command, args)
+  }
+  const { tool, receipts } = setup({ answerBinding: 'section', runner })
   const answer = '回答。\n\n{{caliper_block}}\n\n结尾。'
   const value = await tool.definition.execute({ answer, verdict: {}, data_path: 'data.json' }, execContext())
   assert.equal(value.status, 'ANSWER_COMPOSED')
   assert.ok(value.receipt_id)
-  const composed = '回答。\n\ncanonical answer\n\n结尾。'
+  // 预占式收据：render 参数里的 --receipt 与最终签发的收据号一致（答复里看到的
+  // receipt 就是台账里的收据）。
+  const receiptArg = renderCalls[0]?.[renderCalls[0].indexOf('--receipt') + 1]
+  assert.ok(receiptArg, 'render 调用必须带 --receipt')
+  assert.equal(value.receipt_id, receiptArg)
+  const composed = '回答。\n\n结尾。\n\n---\n\ncanonical answer'
   assert.equal(value.canonical_answer, composed)
   assert.equal(receipts.get('s1', composed).status, 'PASS')
   assert.equal(receipts.get('s1', answer), null)
@@ -805,12 +816,12 @@ test('section：占位符成品答复再次调用复用收据', async () => {
   assert.match(second.summary, /复用/)
 })
 
-test('section：多个占位符都替换为同一块', async () => {
+test('section：占位符中性化，附注块只附在答复末尾一次', async () => {
   const { tool } = setup({ answerBinding: 'section' })
   const answer = 'A\n{{caliper_block}}\nB\n{{caliper_block}}\nC'
   const value = await tool.definition.execute({ answer, verdict: {}, data_path: 'data.json' }, execContext())
   assert.equal(value.status, 'ANSWER_COMPOSED')
-  assert.equal(value.canonical_answer, 'A\ncanonical answer\nB\ncanonical answer\nC')
+  assert.equal(value.canonical_answer, 'A\n\nB\n\nC\n\n---\n\ncanonical answer')
 })
 
 test('越回合预算时结果带 B101 告警，但不改 PASS 状态', async () => {

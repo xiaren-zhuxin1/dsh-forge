@@ -7,7 +7,7 @@ export function buildPromptText(config) {
     ? '本会话'
     : `当前工作区存在 ${config.projectMarker} 或 Caliper handoff 时`
   const binding = config.answerBinding === 'section'
-    ? `最终答复必须原样包含 ${tool} 渲染的已校验事实块；块外正常回答用户的问题，未经校验的推断写明「以下未经校验」。推荐一次过：在 answer 里要放块的位置写占位符 ${BLOCK_PLACEHOLDER}，${tool} 会自动嵌块、签发绑定成品答复的收据并返回 canonical_answer（成品全文），原样发出即可，无需二次调用，也不要自己复刻块格式。自行嵌块时缺块/改块会返回 ANSWER_MISMATCH 与 canonical 块，嵌入后重试。`
+    ? `最终答复两区：正文在前——先给用户问题的结论，再展开论述；未经校验的推断写明「以下未经校验」。${tool} 渲染的已校验附注块固定附在答复末尾（正文与块之间 --- 分隔），不要把块插进正文中间，也不要在正文复述块内结论。推荐一次过：在 answer 正文末尾写占位符 ${BLOCK_PLACEHOLDER}，${tool} 会把块附到最后、签发绑定成品答复的收据并返回 canonical_answer（成品全文），原样发出即可，无需二次调用，也不要自己复刻块格式。自行嵌块时块不在末尾或缺块会返回 ANSWER_MISMATCH 与 canonical 块，按其修正后重试。`
     : config.answerBinding === 'render'
       ? `最终答复必须与 ${tool} 返回的 canonical_answer 规范化后一致；工具返回 ANSWER_MISMATCH 时按给出的文本重试，不能摘要、改写或追加说明。`
       : `答复不要求等于 render 产物，但收据与 answer 文本绑定：改一个字收据就失效，必须用同一段文字重新校验。`

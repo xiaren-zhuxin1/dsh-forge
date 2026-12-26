@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from . import __version__, audit
-from .pipeline import verify
+from .pipeline import Status, verify
 from .registry import Registry
-from .render import answer_sha256, render_report
+from .render import answer_sha256, render_report, render_report_section
 from .schema import Verdict
 from .view import SeriesView
 
@@ -90,7 +90,12 @@ def _cmd_render(args: Any) -> int:
         meta=payload.get("meta", {}),
         extra_gates=extra,
     )
-    text = render_report(report)
+    # section 模式：紧凑附注块，固定附在答复末尾（结论先行、块在后）。
+    # REFUSED 保持 full 渲染兜底——拒绝稿不交付，但 CLI 仍要有可读输出。
+    if getattr(args, "mode", "full") == "section" and report.status is not Status.REFUSED:
+        text = render_report_section(report, source=args.source, receipt_id=args.receipt)
+    else:
+        text = render_report(report)
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -459,6 +464,22 @@ def build_parser():
     render_parser.add_argument("--audit", default=None, help="追加一行 JSONL")
     render_parser.add_argument("--report-out", default=None, help="输出完整审计记录 JSON")
     render_parser.add_argument("--provenance", action="store_true", help="额外跑数字溯源闸（G6）")
+    render_parser.add_argument(
+        "--mode",
+        choices=["full", "section"],
+        default="full",
+        help="渲染版式：full=校验附注全文（含模型判断隔离区）；section=紧凑附注块（附在答复末尾）",
+    )
+    render_parser.add_argument(
+        "--source",
+        default=None,
+        help="数据来源描述，写进 section 附注块的数据行",
+    )
+    render_parser.add_argument(
+        "--receipt",
+        default=None,
+        help="预占式收据号（插件在 render 前签发），写进 section 附注块的数据行",
+    )
     render_parser.set_defaults(func=_cmd_render)
 
     eval_parser = sub.add_parser("eval", help="跑步器自评（变异法），验证规则会不会漏检")

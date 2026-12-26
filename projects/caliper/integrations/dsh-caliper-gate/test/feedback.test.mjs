@@ -159,6 +159,6 @@ test('section 模式的工具阻断文案要求逐字嵌入而不是整文替换
     sectionMode: true,
   })
   assert.match(text, /逐字嵌入/)
-  assert.match(text, /块外正常回答/)
+  assert.match(text, /块附末尾/)
   assert.doesNotMatch(text, /全文原样作为最终答复/)
 })
