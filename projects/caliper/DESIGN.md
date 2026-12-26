@@ -38,8 +38,9 @@ HTML/style 着色：聊天端渲染器未确认放行内联样式，严格渲染
 **full（render-once）渲染保持 v4 不变**：那里块=全文，模型判断隔离区仍然必要；
 section 模式下正文区本身就是模型判断，块内不复述 summary/chat_note/方法论。
 
-收据号不出现在附注块里（签发发生在渲染之后，注入需要预占式签发重构）；审计
-关联走 answer_sha256 + dsh-audit.jsonl。
+**收据号**：预占式签发——插件在 render 之前 mint 出收据 id，经 `--receipt` 写进
+附注块数据行（`receipt xxxxxxxx`），签发收据时复用同一 id。答复里看到的收据号
+与收据台账、`dsh-audit.jsonl` 审计一致，可直接对账。
 
 ---
 
