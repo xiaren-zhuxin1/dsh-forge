@@ -25,7 +25,7 @@ from ..registry import Registry
 #: 完整结构样例。字段名、null 占位、嵌套形状都要和 schema 一致。
 STRUCTURE_EXAMPLE = """{
   "schema_version": "1.1",
-  "symbol": "sh603738",
+  "symbol": "sh600000",
   "asof": "2026-12-02",
   "direction": "bullish",
   "confidence": 0.6,
@@ -59,7 +59,7 @@ STRUCTURE_EXAMPLE = """{
 STRUCTURE_EXAMPLE_POINTER = """{
   "schema_version": "1.2",
   "evidence_mode": "pointer",
-  "symbol": "sh603738",
+  "symbol": "sh600000",
   "asof": "2026-12-02",
   "direction": "bullish",
   "confidence": 0.6,

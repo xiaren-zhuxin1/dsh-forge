@@ -36,7 +36,7 @@ const VERDICT_SCHEMA_DOC = [
   '【assertion】{op, lhs, rhs, rhs_high?, unit?}。op: gt|ge|lt|le|eq|neq|between(between 需 rhs_high)。lhs/rhs 为 Expr 对象或数值。',
   '【Expr 取值表达式】{fn, field, window?, asof?, denominator?}。fn: last(最近一期)|sum(近window期合计)|mean(均值)|pct(相对window期前变化率，返回小数)|ratio(与denominator比值)|share(占比)|streak(末尾连续同号期数)。除 ratio 外都需 field；除 last 外都需 window；ratio 需 denominator。pct 的 window 是间隔数(需 window+1 期数据)，sum/mean/share/streak 的 window 是数据点数。asof 省略时按 Verdict.asof 取值。',
   '【rule_id 取自 cn_equity 口径表】ma_trend_v1, volume_breakout_v1, valuation_percentile_v1, earnings_growth_v1, capital_flow_v1, northbound_flow_v1, index_trend_v1, index_volume_v1。',
-  '【pointer 模式完整示例】{"schema_version":"1.2","symbol":"600887","asof":"2026-12-11","direction":"bullish","confidence":0.6,"horizon":"60个交易日","invalidation":"收盘跌破20日均线则多头结构破坏","claims":[{"statement":"收盘价站上20日均线","rule_id":"ma_trend_v1","supports":"direction","assertion":{"op":"gt","lhs":{"fn":"last","field":"close"},"rhs":{"fn":"last","field":"ma20"},"unit":"CNY"},"evidence":[{"kind":"numeric","field":"close","asof":"2026-12-11","value":null},{"kind":"numeric","field":"ma20","asof":"2026-12-11","value":null}]}]}',
+  '【pointer 模式完整示例】{"schema_version":"1.2","symbol":"600000","asof":"2026-12-11","direction":"bullish","confidence":0.6,"horizon":"60个交易日","invalidation":"收盘跌破20日均线则多头结构破坏","claims":[{"statement":"收盘价站上20日均线","rule_id":"ma_trend_v1","supports":"direction","assertion":{"op":"gt","lhs":{"fn":"last","field":"close"},"rhs":{"fn":"last","field":"ma20"},"unit":"CNY"},"evidence":[{"kind":"numeric","field":"close","asof":"2026-12-11","value":null},{"kind":"numeric","field":"ma20","asof":"2026-12-11","value":null}]}]}',
 ].join('\n')
 
 /**
